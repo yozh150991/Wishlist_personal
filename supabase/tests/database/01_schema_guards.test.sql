@@ -140,6 +140,7 @@ select set_eq(
   -- дії однією транзакцією (ROADMAP 8.26), SECURITY INVOKER під RLS;
   -- insert_owner_list, insert_list_contents — їхні спільні кроки, яким
   -- authenticated потрібен EXECUTE, бо викликач — він. Прав не додають.
+  -- search_my_items — пошук по своїх списках, SECURITY INVOKER, RLS відсіює чуже (ROADMAP 8.11).
   array['register_share_view', 'release_claim', 'redeem_guest_code',
         'get_guest_list', 'claim_item_v2', 'send_guest_code', 'guest_mail_set', 'ack_claim_change',
         'set_claim_bought', 'get_share_card', 'report_share', 'get_my_gifts', 'attach_guest_key',
@@ -147,7 +148,8 @@ select set_eq(
         'reorder_items', 'reorder_sections', 'save_push_subscription', 'forget_push_subscription',
         'delete_my_account', 'reserve_item_photo', 'forget_all_push_subscriptions',
         'import_list', 'repeat_list', 'copy_items', 'set_items_status', 'delete_items',
-        'insert_owner_list', 'insert_list_contents'],
+        'insert_owner_list', 'insert_list_contents',
+        'search_my_items'],
   'authenticated може викликати лише гостьові RPC і функції власника'
 );
 
