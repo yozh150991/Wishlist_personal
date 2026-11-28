@@ -224,7 +224,7 @@ test.describe('результати', () => {
     expect(input.note).toBe('зимові свята');
     expect(input.variants).toEqual([{ label: 'Колір', value: 'сірий' }]);
     expect(Object.keys(input).sort()).toEqual(
-      ['currency', 'image_url', 'needs_title', 'note', 'position', 'price', 'priority', 'quantity', 'section_id', 'status', 'title', 'url', 'variants'].sort(),
+      ['currency', 'image_url', 'needs_title', 'note', 'position', 'price', 'price_target', 'priority', 'quantity', 'section_id', 'status', 'title', 'url', 'variants'].sort(),
     );
   });
 });

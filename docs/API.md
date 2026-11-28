@@ -216,7 +216,7 @@ await supabase.rpc('delete_items', { p_list_id, p_item_ids: ids });             
   `lists.id` після створення, як і раніше, незмінний (ADR-038).
 - `p_list` — `{ title, description?, currency?, event_date?, repeats_yearly?, appearance_id? }`. Власник — завжди `auth.uid()`; `owner_id` з тіла ігнорується.
 - `p_sections` — `[{ key, title, position }]`: `key` — мітка клієнта, на яку посилаються позиції (назва з файлу, `id` розділу-джерела при повторі). Дві однакові мітки — `duplicate_section` (`22023`).
-- `p_items` — `[{ title, url?, price?, quantity?, priority?, note?, variants?, image_url?, status?, position?, needs_title?, currency?, section_key? }]`. `section_key` без пари в `p_sections` — `section_not_in_list` (`23514`). `id`, `owner_id`, `section_id`, `link_*`, `created_at` з тіла не беруться. Валюта, що збігається з валютою списку, приходить уже `null` (ADR-051, `ownCurrency`).
+- `p_items` — `[{ title, url?, price?, quantity?, priority?, note?, variants?, image_url?, status?, position?, needs_title?, currency?, price_target?, section_key? }]`. `section_key` без пари в `p_sections` — `section_not_in_list` (`23514`). `id`, `owner_id`, `section_id`, `link_*`, `price_target_set_at`, `price_target_hit_at`, `created_at` з тіла не беруться: стан цілі ставить тригер `items_price_target_state`, як для одиночної вставки (міграція `20261128220000_bulk_ops_price_target.sql`). Валюта, що збігається з валютою списку, приходить уже `null` (ADR-051, `ownCurrency`).
 - `import_list` — не більше 1000 позицій (`too_many_items`, `22023`), як `MAX_IMPORT_ITEMS` у `lib/transfer.ts`.
 - `repeat_list` — джерело мусить бути списком власника, інакше `list_not_found` (`P0002`) і нічого не створено. Щорічна позначка джерела знімається в тій самій транзакції (ADR-047).
 - `copy_items` — у свій список (`p_list_id`) або в новий (поля в `p_new_list`, `p_list_id` — його id). Чужий чи видалений наявний список — `list_not_found`. Розділів не переносить. Копії в **наявний** список ключа ідемпотентності не мають: повтор після загубленої відповіді додасть копії вдруге.
@@ -536,7 +536,7 @@ Allegro, Amazon, OLX та інші великі майданчики відмо�
 **Хто викликає.** Лише Cloud Scheduler з ID-токеном (OIDC) облікового запису `wishlist-scheduler`; аудиторія токена — адреса сервісу. Запит без токена чи з токеном без ролі `roles/run.invoker` Cloud Run відхиляє сам — `403` ще до контейнера. Друга лінія в застосунку: без `Authorization: Bearer` — `401 missing_token`.
 
 **Як ходить у базу.** PostgREST із secret-ключем (`sb_secret_…`) лише в заголовку `apikey`, без `Authorization`: нові ключі Supabase — не JWT. Роль — `service_role`, тож RLS не діє; тому сервіс пише вузько:
-- перевірка посилань — лише поля `link_*` позиції за її `id`;
+- перевірка посилань — лише поля `link_*` позиції за її `id` і точка історії ціни в `item_prices` (8.16);
 - сповіщення — `notification_log`, `notification_settings.last_sent_at`, `push_subscriptions.last_ok_at` і видалення мертвих підписок.
 
 Пошту й мову власника сервіс читає з Supabase Auth (`GET /auth/v1/admin/users/{id}` тим самим ключем). З `shares` бере лише назву й термін — без токена. Таблиць позначок гостей (`claims`, `guest_*`) він не торкається.
@@ -566,6 +566,8 @@ Allegro, Amazon, OLX та інші великі майданчики відмо�
 
 Тим самим викликом (ADR-073) — прибирання своїх фото без посилань: у відповіді `photos_removed` — скільки файлів стерто. Збій сховища перевірку посилань не зупиняє: `photos_removed: 0`, рядки лишаються до завтра.
 
+**Історія ціни (8.16).** Для кожного висновку `ok` з додатною ціною — точка в `item_prices`: `POST /rest/v1/item_prices?on_conflict=item_id,day` з `Prefer: resolution=merge-duplicates`, тіло `{item_id, day (UTC), price, currency, source: "check", checked_at}` — одна на позицію на день. `out`, `gone`, «нічого певного» й ціна без числа точки не дають. Збій запису точки висновок перевірки не скасовує (у лог — лише назва винятку). Наприкінці виклику — `DELETE /rest/v1/item_prices?day=lt.<сьогодні − 180 днів>`; у відповіді `prices_pruned: 1` (`0` — не вдалося, спробує завтра). Ціни в списку (`items.price`) сервіс, як і раніше, не міняє; стан цілі (`price_target_hit_at`) рахує тригер бази, а не сервіс.
+
 ### `POST /jobs/notify`
 Тіла немає. Сповіщення власникам (ADR-049; ARCHITECTURE, «Сповіщення власника»). Cloud Scheduler кличе щогодини. Відповідь — лічильники:
 ```json
@@ -592,6 +594,8 @@ Allegro, Amazon, OLX та інші великі майданчики відмо�
 | `401 missing_token` | немає `Authorization: Bearer` |
 | `503 notify_not_configured` | бракує `SUPABASE_*`, `BREVO_API_KEY`, `VAPID_PRIVATE_KEY`, `MAIL_FROM` чи `APP_ORIGIN` — які саме, показує `/health` |
 | `500` | Supabase відхилив ключ чи недоступний |
+
+Подія `target` (8.16) — «Ціна досягла твоєї цілі»: позиція актуальна, сторінка `ok`, `price_target_hit_at` пізніше за `price_target_set_at`, ціна з магазину не вища за ціль у валюті позиції. Привід (`occurrence`) — момент `price_target_hit_at`: те саме падіння вдруге не надсилається; ціна вище цілі й знову вниз — нове. Канали — `target_push` / `target_email`; тиша, об'єднання й журнал — як для решти подій. Про гостей у події нічого немає.
 
 Посилання в push і листах — адреси застосунку: `/lists/…`, `/settings#notifications` (без `?design=` з ADR-065).
 
