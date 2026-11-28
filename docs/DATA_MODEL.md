@@ -29,6 +29,7 @@
 | `20261122210328_bulk_ops_rpc.sql` | `import_list`, `repeat_list`, `copy_items`, `set_items_status`, `delete_items` (і спільні `insert_owner_list`, `insert_list_contents`) — масові дії власника однією транзакцією, `SECURITY INVOKER` під RLS; таблиць і колонок не змінює (ROADMAP 8.26) |
 | `20261122211448_price_history.sql` | `item_prices` — історія ціни в магазині; `items.price_target`, `price_target_set_at`, `price_target_hit_at` і тригер `items_price_target_state`; тригер `items_prices_reset`; `notification_settings.target_push` / `target_email`, подія `target` у `notification_log` (8.16) |
 | `20261123065430_bulk_ops_list_id.sql` | id нового списку задає клієнт: `import_list(p_list_id, …)`, `repeat_list(p_source_list_id, p_list_id, …)`, `copy_items` з `p_new_list`; повтор з тим самим id — той самий список, чужий id — `list_id_taken`; старі сигнатури прибрано (ROADMAP 8.26) |
+| `20261128220000_bulk_ops_price_target.sql` | `insert_list_contents` бере з payload і `price_target`: імпорт, «Повторити список» і «Ще хочу» більше не гублять ціль; стан цілі — лише тригером `items_price_target_state` (8.16 × 8.26) |
 
 База одна і вона бойова: застосовані міграції не редагуються, зміни — лише новими файлами через `npx supabase migration new <name>`.
 

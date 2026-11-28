@@ -302,6 +302,7 @@ $map = @{
   '20261122211409_search_my_items.sql' = 'supabase\migrations'
   # price history and own target (ROADMAP 8.16)
   '20261122211448_price_history.sql' = 'supabase\migrations'; '34_price_history.test.sql' = 'supabase\tests\database'
+  '20261128220000_bulk_ops_price_target.sql' = 'supabase\migrations'
   'priceHistory.ts' = 'app\src\lib'; 'PriceHistoryV2.tsx' = 'app\src\designs\v2\screens'; 'price-history.spec.ts' = 'app\tests\e2e'
   '14_guest_contact.test.sql' = 'supabase\tests\database'
   '15_guest_mail.test.sql' = 'supabase\tests\database'

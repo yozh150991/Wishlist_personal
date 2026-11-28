@@ -8,7 +8,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = public, extensions;
 
-select plan(31);
+select plan(40);
 
 create schema tests;
 grant usage on schema tests to anon, authenticated;
@@ -234,6 +234,70 @@ select lives_ok(
   'сервіс записує надіслане про ціль'
 );
 reset role;
+
+-- ── Ціль у масових вставках (8.16 × 8.26) ────
+-- Імпорт, «Повторити список» і «Ще хочу» вставляють позиції через
+-- insert_list_contents: ціль із payload лягає в позицію, стан цілі — лише
+-- тригером (власні значення з payload не беруться).
+
+select tests.as_user('a3211111-0000-4000-8000-00000000000a');
+select lives_ok(
+  $$ select import_list('a3211111-0000-4000-8000-0000000000d1', '{"title":"Імпорт з ціллю"}', '[]',
+       '[{"title":"Крісло","url":"https://shop.pl/krislo","price":1200,"price_target":999.5,
+          "price_target_set_at":"2020-01-01","price_target_hit_at":"2020-01-01"},
+         {"title":"Без цілі"}]') $$,
+  'імпорт позицій з ціллю — одним викликом'
+);
+reset role;
+
+select is(
+  (select row(price_target, price_target_set_at > '2021-01-01', price_target_hit_at)::text from items
+    where list_id = 'a3211111-0000-4000-8000-0000000000d1' and title = 'Крісло'),
+  '(999.50,t,)',
+  'імпорт зберігає ціль; її час ставить тригер, а не файл'
+);
+select is(
+  (select row(price_target, price_target_set_at)::text from items
+    where list_id = 'a3211111-0000-4000-8000-0000000000d1' and title = 'Без цілі'),
+  '(,)',
+  'позиція без цілі в імпорті — без цілі, як досі'
+);
+
+select tests.as_user('a3211111-0000-4000-8000-00000000000a');
+select lives_ok(
+  $$ select copy_items('a3211111-0000-4000-8000-0000000000aa', '[{"title":"Копія з ціллю","price_target":42}]') $$,
+  '«Ще хочу» з ціллю в наявний список'
+);
+select lives_ok(
+  $$ select repeat_list('a3211111-0000-4000-8000-0000000000aa', 'a3211111-0000-4000-8000-0000000000d2',
+       '{"title":"Повтор з ціллю"}', '[]', '[{"title":"Повтор з ціллю","price_target":77.25}]') $$,
+  '«Повторити список» з ціллю'
+);
+select throws_ok(
+  $$ select import_list('a3211111-0000-4000-8000-0000000000d3', '{"title":"Імпорт з нульовою ціллю"}', '[]',
+       '[{"title":"Добра"},{"title":"Нульова ціль","price_target":0}]') $$,
+  '23514', null,
+  'ціль 0 в імпорті — помилка check'
+);
+reset role;
+
+select is(
+  (select row(price_target, price_target_set_at is not null)::text from items
+    where list_id = 'a3211111-0000-4000-8000-0000000000aa' and title = 'Копія з ціллю'),
+  '(42.00,t)',
+  '«Ще хочу» зберігає ціль'
+);
+select is(
+  (select row(price_target, price_target_set_at is not null)::text from items
+    where list_id = 'a3211111-0000-4000-8000-0000000000d2' and title = 'Повтор з ціллю'),
+  '(77.25,t)',
+  '«Повторити список» зберігає ціль'
+);
+select is(
+  (select count(*)::int from lists where id = 'a3211111-0000-4000-8000-0000000000d3'),
+  0,
+  'імпорт з битою ціллю не лишає напівсписку — усе або нічого'
+);
 
 select * from finish();
 rollback;
