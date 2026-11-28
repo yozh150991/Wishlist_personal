@@ -2,6 +2,7 @@ import { supabase } from './supabase';
 import { fetchAllItems, fetchLists, importList, updateList } from './db';
 import type { ListInput } from './db';
 import { fetchSections } from './sections';
+import { newId } from './outboxOps';
 import { createAppearance, fetchAppearances } from './appearances';
 import { PHOTO_HOURLY, PHOTO_INPUT_MAX, PHOTO_QUOTA, PhotoError, isOwnPhoto, uploadPhoto } from './photos';
 import {
@@ -17,8 +18,7 @@ import {
   withSuffix,
 } from './backup';
 import type { BackupAppearance, BackupProfile, BackupSource, RestoreList, RestorePlan } from './backup';
-import type { TransferItem, TransferList } from './transfer';
-import type { List } from './types';
+import type { TransferItem } from './transfer';
 import { createZipWriter, indexArchive, looksLikeZip, readEntry, readManifest } from './zip';
 
 /**
@@ -200,14 +200,6 @@ export type RestoreResult = {
  */
 const uploaded = new Map<string, string>();
 
-/**
- * Імпорт списку однією дією. Поки в гілці немає RPC `import_list` (8.26),
- * `importList` — серія запитів із ручним відкотом; після злиття 8.26 це
- * одна транзакція, а другий параметр стане зайвим. Тип нижче приймає обидві
- * сигнатури (функція з меншим числом параметрів йому відповідає).
- */
-type ImportFn = (file: { list: TransferList; items: TransferItem[] }, ownerId: string) => Promise<List>;
-const importAtomic: ImportFn = importList;
 
 const MIME: Record<string, string> = { webp: 'image/webp', jpg: 'image/jpeg' };
 
@@ -309,7 +301,12 @@ export async function restoreBackup(
     // Поля поверх файлу списку їдуть у ту саму вставку списку: `importList`
     // кладе в `lists` усе, крім `sections`. Чого вставка не взяла, —
     // наступним запитом.
-    const list = await importAtomic({ list: { ...entry.list, title, ...extras }, items }, options.ownerId);
+    // Однією транзакцією `import_list` (8.26). Другий параметр — id нового
+    // списку: свій на кожен список. Сталий id (як-от id власника) RPC
+    // прийняв би за повтор тієї самої дії й мовчки повернув би вже створений
+    // список замість нового. Повтор відновлення не дублює й так — через
+    // `alreadyThere`.
+    const list = await importList({ list: { ...entry.list, title, ...extras }, items }, newId());
     const patch: Partial<ListInput> & { appearance_id?: string | null } = {};
     if (list.is_archived !== extras.is_archived) patch.is_archived = extras.is_archived;
     if (Boolean(list.repeats_yearly) !== extras.repeats_yearly) patch.repeats_yearly = extras.repeats_yearly;
