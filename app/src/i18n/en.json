@@ -885,7 +885,7 @@
     "looksHint": "Your own event looks are set on a particular list — in the list menu, “List style”.",
     "data": {
       "title": "My data",
-      "body": "A ZIP with all your lists, sections, order, items and your photos. It has no links, link addresses or guest marks. You can restore the lists from it — into this account or a new one.",
+      "body": "A ZIP with all your lists, sections, order, items, your photos and “About me”. It has no links, link addresses or guest marks. You can restore the lists from it — into this account or a new one.",
       "cta": "Download my data",
       "starting": "Preparing…",
       "progress": "Exporting… {n} of {m}",
@@ -1331,7 +1331,7 @@
     "s": {
       "owner": {
         "title": "What we store about account owners",
-        "body": "• Email and password. The password is stored only as a protected hash in the sign-in service — nobody can read it.\n• If you sign in with Google — your email, plus the profile name and photo Google passes on at sign-in. The app uses only the email.\n• Your lists, items, sections, guest links, list style, language, theme and notification settings.\n• Photos you upload yourself. They are downsized in your browser, and data about where they were taken and the phone is removed. A photo sits at a random address: anyone shown the item sees it — you and the guests of a link.\n• For push notifications — this device's subscription address; signing out removes it.\n• For the new-device sign-in email — the names of browsers and systems you've signed in from (“Chrome · Android”). The time and IP address of a sign-in go into that email to you and aren't stored anywhere else."
+        "body": "• Email and password. The password is stored only as a protected hash in the sign-in service — nobody can read it.\n• If you sign in with Google — your email, plus the profile name and photo Google passes on at sign-in. The app uses only the email.\n• Your lists, items, sections, guest links, list style, language, theme and notification settings.\n• “About me” — your sizes, what you like and what not to give, if you fill it in. Guests see it only on the links where you turned it on.\n• Photos you upload yourself. They are downsized in your browser, and data about where they were taken and the phone is removed. A photo sits at a random address: anyone shown the item sees it — you and the guests of a link.\n• For push notifications — this device's subscription address; signing out removes it.\n• For the new-device sign-in email — the names of browsers and systems you've signed in from (“Chrome · Android”). The time and IP address of a sign-in go into that email to you and aren't stored anywhere else."
       },
       "guests": {
         "title": "What we store about guests",
@@ -1369,6 +1369,28 @@
     "link": "Privacy policy",
     "back": "Back"
   },
+  "about": {
+    "title": "About me",
+    "body": "Your sizes, what you like and what not to give. Guests see this only on the links where you turn it on.",
+    "sizes": "Sizes",
+    "sizesHint": "Clothes and shoes, any way you like, e.g. “M / 42 / EU 43”.",
+    "likes": "What I like",
+    "likesHint": "Colours, tastes, hobbies.",
+    "avoid": "Please don’t give",
+    "avoidHint": "Things I already have or that won’t suit me.",
+    "save": "Save",
+    "saving": "Saving…",
+    "saved": "Saved.",
+    "loading": "Loading…",
+    "tooLong": "No more than {n} characters.",
+    "showToGuests": "Show “About me” to guests",
+    "showToGuestsHint": "Your sizes, likes and what not to give — on this link only.",
+    "emptyForGuests": "“About me” is still empty — guests won’t see anything.",
+    "fill": "Fill in",
+    "edit": "Edit “About me”",
+    "loadFailed": "Couldn’t load “About me”. Try again",
+    "shareFailed": "The link is ready, but “About me” wasn’t turned on for it. Turn it on in “My links”."
+  },
   "v2shareEdit": {
     "visible": "{n} of {m} visible",
     "edit": "Change items",
@@ -1400,7 +1422,7 @@
     "restore": {
       "cta": "Restore from backup",
       "title": "Restore from backup",
-      "intro": "Lists from the backup are added next to the ones you have — nothing in the account is overwritten. Links and guest marks are not restored: the backup has none.",
+      "intro": "Lists from the backup are added next to the ones you have — nothing in the account is overwritten: “About me” is taken from the backup only if yours is empty right now. Links and guest marks are not restored: the backup has none.",
       "file": "Backup file",
       "choose": "Choose file",
       "noFile": "No file chosen",
@@ -1426,6 +1448,9 @@
       "done": "Lists restored: {n}.",
       "skipped": "Skipped as already there: {n}.",
       "badPhotos": "Photos that could not be read: {n} — those items were restored without a photo.",
+      "about": "The backup has “About me”. It goes into the account only if your “About me” is empty right now.",
+      "aboutFilled": "“About me” was taken from the backup.",
+      "aboutKept": "“About me” is already filled in — left as it is.",
       "stopped": "Stopped. Restore again to add the rest: what is already restored will be skipped."
     },
     "errors": {

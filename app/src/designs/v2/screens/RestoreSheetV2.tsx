@@ -21,7 +21,8 @@ type Problem = { key: string; vars?: Record<string, string | number> } | { text:
  * перевіряється (`parseBackup`) — зламаний, чужий чи новіший файл дає
  * помилку, і в базі нічого не з'являється. Далі — що саме буде відновлено:
  * списки, що вже є в акаунті, пропускаються (повтор після обриву чи ліміту
- * фото докладає решту), мова й вигляд беруться з копії лише на вимогу.
+ * фото докладає решту), мова й вигляд беруться з копії лише на вимогу,
+ * «Про мене» — лише в порожнє (ADR-085).
  *
  * Вибір файлу — свій, як в імпорті: рідний `<input type="file">` підписує
  * себе мовою браузера (CLAUDE.md §4).
@@ -186,6 +187,7 @@ export function RestoreSheetV2({ open, onClose }: { open: boolean; onClose: () =
               {made && !Number.isNaN(made.getTime()) && ` ${t('backup.restore.made', { date: made.toLocaleDateString(locale) })}`}
             </p>
             {opened.plan.kind === 'legacy' && <NoteV2 tone="info">{t('backup.restore.legacy')}</NoteV2>}
+            {opened.plan.about && <p className="v2-hint v2-hint--start">{t('backup.restore.about')}</p>}
             {opened.plan.warnings > 0 && (
               <p className="v2-hint v2-hint--start">{t('backup.restore.warnings', { n: opened.plan.warnings })}</p>
             )}
@@ -230,6 +232,8 @@ export function RestoreSheetV2({ open, onClose }: { open: boolean; onClose: () =
               t('backup.restore.done', { n: result.restored }),
               result.skipped > 0 ? t('backup.restore.skipped', { n: result.skipped }) : null,
               result.badPhotos > 0 ? t('backup.restore.badPhotos', { n: result.badPhotos }) : null,
+              result.about === 'filled' ? t('backup.restore.aboutFilled') : null,
+              result.about === 'kept' ? t('backup.restore.aboutKept') : null,
               result.cancelled ? t('backup.restore.stopped') : null,
             ]
               .filter(Boolean)

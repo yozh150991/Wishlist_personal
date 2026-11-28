@@ -102,6 +102,7 @@ $map = @{
   '33_search_my_items.test.sql' = 'supabase\tests\database'
   '36_share_edit_items.test.sql' = 'supabase\tests\database'
   '37_pool_received.test.sql' = 'supabase\tests\database'
+  '38_about_me.test.sql' = 'supabase\tests\database'
 
   # auth email templates (uk + pl)
   'confirmation.html' = 'supabase\templates'; 'recovery.html' = 'supabase\templates'
@@ -209,6 +210,10 @@ $map = @{
   'backup.ts' = 'app\src\lib'; 'zip.ts' = 'app\src\lib'; 'backupZip.ts' = 'app\src\lib'
   'RestoreSheetV2.tsx' = 'app\src\designs\v2\screens'
   'backup.spec.ts' = 'app\tests\e2e'; 'backup-restore.spec.ts' = 'app\tests\e2e'
+  # about me (ROADMAP 8.10)
+  'about.ts' = 'app\src\lib'; 'aboutRules.ts' = 'app\src\lib'
+  'about-rules.spec.ts' = 'app\tests\e2e'; 'about-me.spec.ts' = 'app\tests\e2e'
+  'AboutV2.tsx' = 'app\src\designs\v2\screens'
   'push-sw.js' = 'app\public'
 
   # Five taste schemes, high contrast, list appearance (ADR-033).
@@ -314,6 +319,7 @@ $map = @{
   'priceHistory.ts' = 'app\src\lib'; 'PriceHistoryV2.tsx' = 'app\src\designs\v2\screens'; 'price-history.spec.ts' = 'app\tests\e2e'
   '20261123070042_share_edit_items.sql' = 'supabase\migrations'
   '20261123070305_pool_received.sql' = 'supabase\migrations'
+  '20261124015413_about_me.sql' = 'supabase\migrations'
   '14_guest_contact.test.sql' = 'supabase\tests\database'
   '15_guest_mail.test.sql' = 'supabase\tests\database'
   '16_guest_changes.test.sql' = 'supabase\tests\database'

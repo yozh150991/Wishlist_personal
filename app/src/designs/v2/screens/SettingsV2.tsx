@@ -20,6 +20,7 @@ import { NoteV2, PasswordFieldV2 } from './AuthPartsV2';
 import { SheetV2, SignOutV2, SwitchV2 } from './CommonV2';
 import { NotifyCardV2 } from './NotifyV2';
 import { SecurityCardV2 } from './SecurityV2';
+import { AboutCardV2 } from './AboutV2';
 import { RestoreSheetV2 } from './RestoreSheetV2';
 
 const LANGUAGE: Record<Locale, string> = { uk: 'Українська', pl: 'Polski', en: 'English' };
@@ -59,7 +60,7 @@ function Choice<T extends string>({
  * Налаштування v2 (потік I; README, розділ 6).
  *
  * Кожен вибір застосовується одразу — кнопки «Зберегти» немає. Порядок:
- * акаунт → доступність (висока контрастність над кольорами, бо важливіша за
+ * акаунт → «Про мене» (ROADMAP 8.10) → доступність (висока контрастність над кольорами, бо важливіша за
  * смак) → кольори → тема → мова → сповіщення (P, ADR-049) → застосунок на
  * телефоні → кнопка «У вішліст» (лише на компʼютері, ADR-076) → Команда для iPhone (лише iOS, ADR-077) → мої дані → вигляд застосунку → вихід і видалення акаунта (ADR-072).
  * Безпека (вхід із нового пристрою, вихід скрізь, ADR-074) — одразу після сповіщень. Тема, схема й контраст їдуть у профіль (`AppearanceSync`)
@@ -114,6 +115,8 @@ export default function SettingsV2() {
             <span className="v2-profile__email">{email}</span>
           </div>
         </section>
+
+        <AboutCardV2 />
 
         <section className="v2-settings__card v2-settings__card--a11y" aria-labelledby="v2-set-a11y">
           <h2 className="v2-settings__label" id="v2-set-a11y">
@@ -420,11 +423,12 @@ function QrV2() {
  * «Мої дані» (потік I3, ROADMAP 8.12): резервна копія — ZIP з JSON акаунта й
  * своїми фото (`lib/backupZip.ts`, лінивим чанком разом із `fflate`).
  * Кнопка не гасне мовчки — «Експортую… 3 з 12», «Додаю фото… 4 з 9», і
- * скасувати можна з першої секунди. Посилань, їхніх адрес і позначок гостей
- * у копії немає. Поруч — «Відновити з копії» (`RestoreSheetV2`).
+ * скасувати можна з першої секунди. «Про мене» в копії є (ADR-085);
+ * посилань, їхніх адрес і позначок гостей — немає. Поруч — «Відновити з копії» (`RestoreSheetV2`).
  */
 function MyDataV2() {
   const { t, locale } = useI18n();
+  const { session } = useAuth();
   const { theme, scheme, highContrast } = useTheme();
   const [progress, setProgress] = useState<{ stage: 'lists' | 'photos'; done: number; total: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -434,7 +438,7 @@ function MyDataV2() {
   const runId = useRef(0);
 
   async function run() {
-    if (progress) return;
+    if (progress || !session) return;
     const mine = ++runId.current;
     const cancelled = () => runId.current !== mine;
     setError(null);
@@ -443,6 +447,7 @@ function MyDataV2() {
     try {
       const { exportBackup } = await import('../../../lib/backupZip');
       const out = await exportBackup(
+        session.user.id,
         { locale, theme, scheme, high_contrast: highContrast },
         (p) => {
           if (!cancelled()) setProgress(p);
