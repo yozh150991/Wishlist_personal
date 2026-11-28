@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { AlertCircle, Check, ChevronRight, FileUp, Link2, ListPlus, Plus, Repeat } from 'lucide-react';
+import { AlertCircle, Check, ChevronRight, FileUp, Link2, ListPlus, Plus, Repeat, Search } from 'lucide-react';
 import { createList, deleteList, fetchDefaultCurrency, fetchListsOverview, importList } from '../../../lib/db';
 import { fetchAppearances } from '../../../lib/appearances';
+import { fetchLiveShares } from '../../../lib/shares';
 import { useAuth } from '../../../lib/auth';
 import { useI18n } from '../../../lib/i18n';
 import { useDocumentTitle } from '../../../lib/documentTitle';
@@ -26,7 +27,7 @@ import type { Currency, List } from '../../../lib/types';
 import type { TransferItem, TransferList } from '../../../lib/transfer';
 import { NoteV2 } from './AuthPartsV2';
 import { useCounts } from './CommonV2';
-import { UndoToastV2 } from './ListPartsV2';
+import { GuestsSeeTagV2, UndoToastV2 } from './ListPartsV2';
 import { ImportSheetV2 } from './ImportSheetV2';
 import { AfterEventHomeV2 } from './AfterEventV2';
 
@@ -115,6 +116,12 @@ export default function ListsV2() {
 
   const [lists, setLists] = useState<List[]>([]);
   const [hues, setHues] = useState<Map<string, number>>(new Map());
+  /**
+   * Списки з живим посиланням — «Відкрито гостям» (8.9). Лише з `shares`:
+   * нічого про гостей чи броні (ADR-040). Без мережі позначки просто немає —
+   * у копію вона не пишеться (токенів тут немає, але й зайвого теж).
+   */
+  const [openLists, setOpenLists] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [staleAt, setStaleAt] = useState<string | null>(null);
@@ -202,6 +209,9 @@ export default function ListsV2() {
       setError(null);
       setStaleAt(null);
       void saveSnapshot(LISTS_KEY, userId, fresh);
+      fetchLiveShares()
+        .then((live) => setOpenLists(new Set(live.map((x) => x.source_list_id))))
+        .catch(() => setOpenLists(new Set()));
       // Відтінки — лише якщо хоч один список оформлено: зайвий запит не потрібен.
       if (fresh.some((l) => l.appearance_id)) {
         fetchAppearances()
@@ -302,6 +312,11 @@ export default function ListsV2() {
           <span className="v2-listcard__text">
             <span className="v2-listcard__title">{l.title}</span>
             <span className="v2-listcard__meta">{meta(l, tone)}</span>
+            {openLists.has(l.id) && (
+              <span className="v2-listcard__tags">
+                <GuestsSeeTagV2 kind="list" />
+              </span>
+            )}
           </span>
           <ChevronRight className="v2-listcard__chevron" size={20} strokeWidth={2.75} aria-hidden="true" />
         </Link>
@@ -314,11 +329,11 @@ export default function ListsV2() {
   /**
    * Імпорт із файлу (ADR-050): список створюється з позиціями одним кроком і
    * одразу відкривається з рядком «Імпортовано N». Збій — список не лишається
-   * напівпорожнім: `importList` прибирає його сам. Розділи з файлу створюються
-   * разом зі списком (ADR-036).
+   * напівпорожнім: `importList` — один виклик RPC, одна транзакція (ROADMAP
+   * 8.26). Розділи з файлу створюються разом зі списком (ADR-036).
    */
-  async function importFile(list: TransferList, items: TransferItem[]) {
-    const created = await importList({ list, items }, userId);
+  async function importFile(list: TransferList, items: TransferItem[], listId: string) {
+    const created = await importList({ list, items }, listId);
     setImportOpen(false);
     navigate(`/lists/${created.id}`, { state: { flash: t('v2import.done', { n: items.length }) } });
   }
@@ -468,9 +483,17 @@ export default function ListsV2() {
       <div className="v2-page__head">
         <h1 className="v2-page__title">{t('v2app.lists.title')}</h1>
         {!error && (
-          <Link to="/lists/new" className="v2-fab" aria-label={t('v2app.lists.new')}>
-            <Plus size={24} strokeWidth={2.75} aria-hidden="true" />
-          </Link>
+          <div className="v2-page__actions">
+            {/* Пошук по всіх списках (ROADMAP 8.11). Підпис «Пошук» — лише на
+                широкому екрані; назва посилання — завжди повна. */}
+            <Link to="/search" className="v2-btn v2-btn--ghost v2-searchlink" aria-label={t('v2search.title')}>
+              <Search size={20} strokeWidth={2.75} aria-hidden="true" />
+              <span className="v2-searchlink__label">{t('v2search.open')}</span>
+            </Link>
+            <Link to="/lists/new" className="v2-fab" aria-label={t('v2app.lists.new')}>
+              <Plus size={24} strokeWidth={2.75} aria-hidden="true" />
+            </Link>
+          </div>
         )}
       </div>
 

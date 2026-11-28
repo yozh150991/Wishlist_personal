@@ -179,7 +179,8 @@
       "variantsMany": "więcej niż pięć cech, nadmiar pominięto.",
       "variantsLong": "cecha skrócona: nazwa do 40 znaków, wartość do 80.",
       "itemCurrency": "Nieznana waluta „{value}” — cena w walucie listy",
-      "sectionLong": "Nazwa działu dłuższa niż {max} znaków — skrócono."
+      "sectionLong": "Nazwa działu dłuższa niż {max} znaków — skrócono.",
+      "priceTarget": "celu „{value}” nie udało się odczytać, pozycja bez celu."
     }
   },
   "outbox": {
@@ -627,7 +628,8 @@
       "draft": "Potrzebna nazwa",
       "linkGone": "Strony nie ma",
       "linkOut": "Niedostępny",
-      "priceChanged": "Cena się zmieniła"
+      "priceChanged": "Cena się zmieniła",
+      "targetReached": "Cel osiągnięty"
     },
     "toast": {
       "added": "Dodano: {title}",
@@ -783,7 +785,25 @@
       "fx": "≈ {sum} po kursie NBP z {date}",
       "fromShop": "Cenę pobrano ze sklepu razem z walutą: {currency}."
     },
-    "guestsWarn": "Tę pozycję widzą goście z linków: {n}. Jeśli ktoś ją zarezerwował, powiadomimy go o nowej nazwie, linku lub cenie. Tobie nie powiemy, czy ktoś taki jest."
+    "guestsWarn": "Tę pozycję widzą goście z linków: {n}. Jeśli ktoś ją zarezerwował, powiadomimy go o nowej nazwie, linku lub cenie. Tobie nie powiemy, czy ktoś taki jest.",
+    "target": {
+      "label": "Powiadom, gdy cena ≤ · opcjonalnie",
+      "hint": "W {currency}. Codzienne sprawdzanie linku powiadomi raz, gdy cena w sklepie spadnie do tej kwoty.",
+      "bad": "Cel to liczba większa od zera: 1000 lub 999,50.",
+      "reached": "W sklepie już {price} — nie drożej niż cel.",
+      "notifyOff": "Powiadomienia o celu są wyłączone.",
+      "notifyOpen": "Ustawienia powiadomień"
+    },
+    "history": {
+      "title": "Cena w sklepie · {n} dni",
+      "current": "Ostatnia: {price} — sprawdzono {date}",
+      "min": "Najniższa z {n} dni: {price} — sprawdzono {date}",
+      "minIsNow": "To też najniższa z {n} dni.",
+      "chart": "Wykres ceny: od {min} do {max}",
+      "empty": "Historii ceny jeszcze nie ma: link jest sprawdzany raz na dobę.",
+      "otherCurrency": "Cen w innej walucie ({currencies}) nie pokazano: ich nie porównujemy.",
+      "failed": "Nie udało się wczytać historii ceny."
+    }
   },
   "v2share": {
     "title": "Udostępnij",
@@ -865,7 +885,7 @@
     "looksHint": "Własne wyglądy wydarzeń ustawia się na konkretnej liście — w menu listy, „Wygląd listy”.",
     "data": {
       "title": "Moje dane",
-      "body": "Plik zawiera wszystkie listy, pozycje, „O mnie” i opis linków. Nie ma w nim adresów linków ani oznaczeń gości.",
+      "body": "ZIP ze wszystkimi listami, sekcjami, kolejnością, pozycjami i twoimi zdjęciami. Nie ma w nim linków, ich adresów ani oznaczeń gości. Można z niego przywrócić listy — na tym lub nowym koncie.",
       "cta": "Pobierz moje dane",
       "starting": "Przygotowuję…",
       "progress": "Eksportuję… {n} z {m}",
@@ -1009,7 +1029,9 @@
       "price": "Cena się zmieniła",
       "priceHint": "O więcej niż 15%",
       "share": "Link wygasa",
-      "shareHint": "3 dni przed końcem ważności"
+      "shareHint": "3 dni przed końcem ważności",
+      "target": "Cel ceny",
+      "targetHint": "Cena spadła do Twojego celu"
     },
     "device": {
       "label": "Push na tym urządzeniu",
@@ -1337,7 +1359,7 @@
       },
       "rights": {
         "title": "Twoje prawa",
-        "body": "• Otrzymać swoje dane: „Ustawienia” → „Moje dane” — plik ze wszystkimi listami i pozycjami.\n• Poprawić lub usunąć: listy i pozycje — bezpośrednio w aplikacji; całe konto — „Ustawienia” → „Usuń konto”.\n• Wypisać się: wiadomości dla gości — linkiem w każdej wiadomości; powiadomienia właściciela — w „Ustawieniach”.\n• Złożyć skargę do organu ochrony danych — w Polsce to Prezes Urzędu Ochrony Danych Osobowych (UODO)."
+        "body": "• Otrzymać swoje dane: „Ustawienia” → „Moje dane” — ZIP ze wszystkimi listami, pozycjami i twoimi zdjęciami. Nie ma w nim linków ani oznaczeń gości.\n• Poprawić lub usunąć: listy i pozycje — bezpośrednio w aplikacji; całe konto — „Ustawienia” → „Usuń konto”.\n• Wypisać się: wiadomości dla gości — linkiem w każdej wiadomości; powiadomienia właściciela — w „Ustawieniach”.\n• Złożyć skargę do organu ochrony danych — w Polsce to Prezes Urzędu Ochrony Danych Osobowych (UODO)."
       },
       "changes": {
         "title": "Zmiany",
@@ -1368,5 +1390,112 @@
     "edit": "Zmień „O mnie”",
     "loadFailed": "Nie udało się wczytać „O mnie”. Spróbuj ponownie",
     "shareFailed": "Link utworzono, ale „O mnie” nie zostało w nim włączone. Włącz je w „Moich linkach”."
+  },
+  "v2shareEdit": {
+    "visible": "Widać {n} z {m}",
+    "edit": "Zmień skład",
+    "editLabel": "Zmień skład linku „{title}”",
+    "title": "Skład „{title}”",
+    "loading": "Wczytuję pozycje…",
+    "save": "Zapisz skład",
+    "saving": "Zapisuję…",
+    "saved": "Skład linku „{title}” zmieniony. Goście zobaczą zmiany pod tym samym linkiem.",
+    "addNote": "Nowe pozycje goście zobaczą pod tym samym linkiem — nie trzeba wysyłać nowego.",
+    "removeNote": "Usunięte pozycje znikną gościom z tego linku. Jeśli ktoś zarezerwował pozycję, a nie ma jej w żadnym innym aktywnym linku tej listy, zdejmiemy rezerwację, a gościowi, który zostawił e-mail, napiszemy. Czy tacy są — nie dowiesz się.",
+    "notLive": "Link już nie działa — składu nie da się zmienić. Odśwież stronę.",
+    "askOne": "Dodać „{item}” do linku „{share}”?",
+    "askMany": "Dodać „{item}” do linku?",
+    "askHint": "Goście zobaczą pozycję pod tym samym linkiem. Sama się tam nie dodaje.",
+    "add": "Dodaj",
+    "adding": "Dodaję…",
+    "notNow": "Nie teraz",
+    "added": "Dodano do linków: {n}.",
+    "pickOne": "Wybierz co najmniej jeden link.",
+    "listTag": "Widoczna dla gości",
+    "itemTag": "Widzą goście"
+  },
+  "backup": {
+    "export": {
+      "photos": "Dodaję zdjęcia… {n} z {m}",
+      "missing": "Zdjęcia, których nie ma już w magazynie: {n}. Zostały w kopii jako adresy."
+    },
+    "restore": {
+      "cta": "Przywróć z kopii",
+      "title": "Przywróć z kopii",
+      "intro": "Listy z kopii są dodawane do istniejących — nic na koncie nie zostaje nadpisane. Linki i oznaczenia gości nie są przywracane: nie ma ich w kopii.",
+      "file": "Plik kopii",
+      "choose": "Wybierz plik",
+      "noFile": "Nie wybrano pliku",
+      "hint": "ZIP z „Moich danych” albo stary JSON „Moich danych”. Do {max} MB.",
+      "reading": "Czytam plik…",
+      "summary": "W kopii: list — {lists}, pozycji — {items}, zdjęć — {photos}.",
+      "made": "Kopia z {date}.",
+      "legacy": "To stary plik „Moje dane”: zdjęcia są w nim tylko adresami, nie ma języka ani wyglądu.",
+      "warnings": "Wartości, które trzeba było przyciąć lub zastąpić domyślnymi: {n} — jak w imporcie listy.",
+      "existing": "Takie listy są już na koncie: {n}. Wygląda na to, że tę kopię już przywracano — zostaną pominięte.",
+      "includeExisting": "Przywróć też te",
+      "includeExistingHint": "Powstaną duplikaty z dopiskiem „(z kopii)” w nazwie.",
+      "copySuffix": "(z kopii)",
+      "applyLook": "Weź język i wygląd z kopii",
+      "applyLookHint": "Motyw, kolory, wysoki kontrast i język — jak w chwili robienia kopii.",
+      "rateAhead": "Zdjęć w kopii: {n}, a w tej godzinie można wgrać jeszcze {hour}. Przywracanie zatrzyma się na limicie — wtedy powtórz za godzinę, przywrócone zostanie pominięte.",
+      "quotaAhead": "Zdjęć w kopii: {n}, a miejsca na koncie zostało na {quota}. Część list się nie przywróci.",
+      "nothing": "Nie ma czego przywracać: wszystkie listy z kopii są już na koncie.",
+      "submit": "Przywróć listy: {n}",
+      "progress": "Przywracam… list {n} z {m}",
+      "progressPhotos": "Zdjęcia {n} z {m}",
+      "stop": "Zatrzymaj",
+      "done": "Przywrócono list: {n}.",
+      "skipped": "Pominięto, bo już są: {n}.",
+      "badPhotos": "Zdjęcia, których nie udało się odczytać: {n} — te pozycje przywrócono bez zdjęć.",
+      "stopped": "Zatrzymano. Powtórz przywracanie, aby dodać resztę: przywrócone zostanie pominięte."
+    },
+    "errors": {
+      "tooBig": "Plik jest większy niż {max} MB — to nie kopia z „Moich danych”.",
+      "brokenZip": "ZIP jest uszkodzony — nie udało się go odczytać. Nic nie zapisano.",
+      "noManifest": "W tym ZIP nie ma kopii „Moich danych” (wishlist-backup.json). Nic nie zapisano.",
+      "broken": "Plik kopii jest uszkodzony. Nic nie zapisano.",
+      "foreign": "To nie jest kopia „Moich danych”. Nic nie zapisano.",
+      "singleList": "To plik jednej listy — otwórz „Import z pliku” na „Moich listach”.",
+      "newer": "Kopię zrobiła nowsza wersja aplikacji (format {version}). Zaktualizuj aplikację i spróbuj ponownie.",
+      "tooManyLists": "W kopii jest ponad {max} list — to nie nasza kopia. Nic nie zapisano.",
+      "badItem": "W kopii jest uszkodzona pozycja: lista „{list}”, pozycja {row}. Nic nie zapisano.",
+      "needZip": "To JSON z kopii ze zdjęciami — wybierz cały ZIP, a nie plik z niego.",
+      "missingPhoto": "W ZIP brakuje zdjęcia {name}. Nic nie zapisano.",
+      "photoTooBig": "Zdjęcie {name} w ZIP jest za duże. Nic nie zapisano.",
+      "photoRate": "Limit to 60 zdjęć na godzinę. Przywrócono list: {done} z {total}. Powtórz za godzinę: przywrócone zostanie pominięte.",
+      "photoQuota": "Na koncie jest już {max} zdjęć — więcej się nie zmieści. Przywrócono list: {done} z {total}."
+    }
+  },
+  "v2search": {
+    "title": "Szukaj we wszystkich listach",
+    "open": "Szukaj",
+    "placeholder": "Nazwa, notatka, sklep…",
+    "hint": "Szukam w nazwach, notatkach, sklepach i cechach wszystkich list — także w archiwum.",
+    "short": "Wpisz co najmniej dwie litery.",
+    "searching": "Szukam…",
+    "none": "Nic nie znaleziono dla „{q}”.",
+    "noneHint": "Spróbuj krótszego słowa albo innej pisowni.",
+    "found": {
+      "one": "Znaleziono {n} pozycję",
+      "few": "Znaleziono {n} pozycje",
+      "many": "Znaleziono {n} pozycji",
+      "other": "Znaleziono {n} pozycji"
+    },
+    "more": "Pokazano pierwsze {n}. Doprecyzuj zapytanie, aby zobaczyć resztę.",
+    "offline": "Brak połączenia. Szukam w kopiach na tym urządzeniu — wynik może być niepełny: są tu tylko listy otwierane na nim.",
+    "errorTitle": "Wyszukiwanie się nie powiodło",
+    "unknownList": "Lista",
+    "copy": "Skopiuj do listy…",
+    "copyAria": "Skopiuj „{title}” do listy…",
+    "copyTitle": "Skopiuj do listy",
+    "copyBody": "Kopia to nowa pozycja: bez oznaczeń gości i poza linkami. Oryginał zostaje na miejscu.",
+    "copyWhere": "Dokąd skopiować",
+    "copyNone": "Brak listy, do której można skopiować: do archiwalnych nie dodaje się nowych pozycji.",
+    "copyPick": "Wybierz listę.",
+    "copySubmit": "Skopiuj",
+    "copying": "Kopiuję…",
+    "copied": "Skopiowano do „{title}”.",
+    "copiedQueued": "Brak połączenia: kopia pojawi się w „{title}”, gdy tylko wróci."
   }
 }

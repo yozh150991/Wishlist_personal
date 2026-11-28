@@ -98,6 +98,9 @@ $map = @{
   '29_delete_account.test.sql' = 'supabase\tests\database'
   '30_item_photos.test.sql' = 'supabase\tests\database'
   '31_signin_alerts.test.sql' = 'supabase\tests\database'
+  '32_bulk_ops.test.sql' = 'supabase\tests\database'
+  '33_search_my_items.test.sql' = 'supabase\tests\database'
+  '36_share_edit_items.test.sql' = 'supabase\tests\database'
   '37_pool_received.test.sql' = 'supabase\tests\database'
   '38_about_me.test.sql' = 'supabase\tests\database'
 
@@ -179,12 +182,16 @@ $map = @{
   'ShareSheetV2.tsx' = 'app\src\designs\v2\screens'; 'PreviewV2.tsx' = 'app\src\designs\v2\screens'
   'AppearanceSheetV2.tsx' = 'app\src\designs\v2\screens'; 'ListSettingsV2.tsx' = 'app\src\designs\v2\screens'
   'ReorderV2.tsx' = 'app\src\designs\v2\screens'
+  # 8.9: change a live link's items, add a new item to links.
+  'ShareEditV2.tsx' = 'app\src\designs\v2\screens'; 'share-edit.spec.ts' = 'app\tests\e2e'
   # Design v2 step 3c: my links, settings; outbox flushing shared by both designs.
   'SharesV2.tsx' = 'app\src\designs\v2\screens'; 'SettingsV2.tsx' = 'app\src\designs\v2\screens'
   'useOutbox.ts' = 'app\src\lib'
   # Design v2 step 4a: after the event, archive, repeat next year.
   'AfterEventV2.tsx' = 'app\src\designs\v2\screens'; 'afterEvent.ts' = 'app\src\lib'
   'after-event.spec.ts' = 'app\tests\e2e'; 'after-event-v2.spec.ts' = 'app\tests\e2e'
+  'SearchV2.tsx' = 'app\src\designs\v2\screens'; 'search.ts' = 'app\src\lib'
+  'search.spec.ts' = 'app\tests\e2e'; 'search-v2.spec.ts' = 'app\tests\e2e'
   # Design v2 step 4b: drafts, share target (/add), v1 bridge.
   'AddV2.tsx' = 'app\src\designs\v2\screens'
   'shareTarget.ts' = 'app\src\lib'; 'share-target.spec.ts' = 'app\tests\e2e'
@@ -199,6 +206,10 @@ $map = @{
   # own item photo (ADR-073)
   'photos.ts' = 'app\src\lib'; 'photoRules.ts' = 'app\src\lib'
   'photo-rules.spec.ts' = 'app\tests\e2e'; 'photo-upload.spec.ts' = 'app\tests\e2e'
+  # backup ZIP with photos (ROADMAP 8.12)
+  'backup.ts' = 'app\src\lib'; 'zip.ts' = 'app\src\lib'; 'backupZip.ts' = 'app\src\lib'
+  'RestoreSheetV2.tsx' = 'app\src\designs\v2\screens'
+  'backup.spec.ts' = 'app\tests\e2e'; 'backup-restore.spec.ts' = 'app\tests\e2e'
   # about me (ROADMAP 8.10)
   'about.ts' = 'app\src\lib'; 'aboutRules.ts' = 'app\src\lib'
   'about-rules.spec.ts' = 'app\tests\e2e'; 'about-me.spec.ts' = 'app\tests\e2e'
@@ -297,6 +308,16 @@ $map = @{
   '20261025100000_delete_account.sql' = 'supabase\migrations'
   '20261025120000_item_photos.sql' = 'supabase\migrations'
   '20261025140000_signin_alerts.sql' = 'supabase\migrations'
+  # ROADMAP 8.26: bulk operations in one transaction.
+  '20261122210328_bulk_ops_rpc.sql' = 'supabase\migrations'
+  '20261123065430_bulk_ops_list_id.sql' = 'supabase\migrations'
+  'bulk-ops.spec.ts' = 'app\tests\e2e'
+  '20261122211409_search_my_items.sql' = 'supabase\migrations'
+  # price history and own target (ROADMAP 8.16)
+  '20261122211448_price_history.sql' = 'supabase\migrations'; '34_price_history.test.sql' = 'supabase\tests\database'
+  '20261128220000_bulk_ops_price_target.sql' = 'supabase\migrations'
+  'priceHistory.ts' = 'app\src\lib'; 'PriceHistoryV2.tsx' = 'app\src\designs\v2\screens'; 'price-history.spec.ts' = 'app\tests\e2e'
+  '20261123070042_share_edit_items.sql' = 'supabase\migrations'
   '20261123070305_pool_received.sql' = 'supabase\migrations'
   '20261124015413_about_me.sql' = 'supabase\migrations'
   '14_guest_contact.test.sql' = 'supabase\tests\database'
