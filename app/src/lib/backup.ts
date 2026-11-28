@@ -3,6 +3,8 @@ import type { Issue, TransferItem, TransferList } from './transfer';
 import { PHOTO_INPUT_MAX } from './photoRules';
 import type { PhotoExt } from './photoRules';
 import { isScheme, isTheme } from './appearance';
+import { ABOUT_FIELDS, ABOUT_LIMITS, EMPTY_ABOUT, aboutIsEmpty, tidyAbout } from './aboutRules';
+import type { AboutMe } from './aboutRules';
 import type { Scheme, Theme } from './appearance';
 import type { Item, List, Section } from './types';
 import type { Locale } from './i18n';
@@ -17,7 +19,8 @@ import type { Locale } from './i18n';
  *
  * Що в копії: списки з розділами, порядком (позиції стоять у порядку гостя,
  * як у файлі експорту, ADR-066) і всіма полями позицій, які задає власник;
- * архів, щорічність і оформлення списку; мова й вигляд застосунку. Свої фото
+ * архів, щорічність і оформлення списку; мова й вигляд застосунку; «Про
+ * мене» (8.10, ADR-085 — відновлюється лише в порожнє). Свої фото
  * (бакет `item-photos`, ADR-073) — файлами `photos/0001.webp`, без старої
  * адреси; фото з магазину — лише адресою в `image_url`.
  *
@@ -82,6 +85,12 @@ export type BackupManifest = {
   backup_id: string;
   exported_at: string;
   profile: BackupProfile;
+  /**
+   * «Про мене» (8.10). Пише кожна копія — порожнє тими самими `null` у трьох
+   * полях, що й старий файл «Моїх даних». У копіях до 8.10 ключа немає, тому
+   * при розборі він необовʼязковий; версія формату та сама.
+   */
+  about?: AboutMe;
   photo_count: number;
   lists: { list: TransferList & ListExtras; items: BackupItem[] }[];
 };
@@ -112,6 +121,8 @@ export function buildBackup(input: {
   lists: BackupSource[];
   appearances: Map<string, BackupAppearance>;
   profile: BackupProfile;
+  /** «Про мене» власника; `null` — те саме, що порожнє. */
+  about?: AboutMe | null;
   ownPhoto: (url: string) => boolean;
   id: string;
   now?: string;
@@ -156,6 +167,7 @@ export function buildBackup(input: {
       backup_id: input.id,
       exported_at: input.now ?? new Date().toISOString(),
       profile: input.profile,
+      about: input.about ? tidyAbout(input.about) : { ...EMPTY_ABOUT },
       photo_count: photos.length,
       lists,
     },
@@ -204,6 +216,11 @@ export type RestorePlan = {
   backupId: string | null;
   exportedAt: string | null;
   profile: BackupProfile | null;
+  /**
+   * «Про мене» з копії чи старого файлу «Моїх даних»; `null` — немає або
+   * порожнє. Лягає в акаунт, лише якщо там «Про мене» порожнє (ADR-085).
+   */
+  about: AboutMe | null;
   /** У порядку файлу: найновіший список першим, як на «Моїх списках». */
   lists: RestoreList[];
   /** Скільки значень довелося обрізати чи замінити усталеними (як у превʼю імпорту). */
@@ -245,6 +262,36 @@ function parseProfile(raw: unknown): BackupProfile | null {
     scheme: isScheme(raw.scheme) ? raw.scheme : null,
     high_contrast: typeof raw.high_contrast === 'boolean' ? raw.high_contrast : null,
   };
+}
+
+/**
+ * «Про мене» з файлу. Не фатально ніколи: це не списки, і зіпсоване поле не
+ * причина не відновити решту. Не рядок — поле порожнє, задовге — обрізане
+ * до межі бази (`ABOUT_LIMITS`, у символах); обидва — попередження, як в
+ * імпорті списку. Немає ключа (копія до 8.10) — `null` без попереджень.
+ */
+function parseAbout(raw: unknown, issues: Issue[]): AboutMe | null {
+  if (raw === undefined || raw === null) return null;
+  // Лише рахуються (`plan.warnings`), як і решта попереджень копії.
+  const warn = () => issues.push({ level: 'warning', row: 0, key: 'backup.about' });
+  if (!isRecord(raw)) {
+    warn();
+    return null;
+  }
+  const out: AboutMe = { ...EMPTY_ABOUT };
+  for (const f of ABOUT_FIELDS) {
+    const v = raw[f];
+    if (v === undefined || v === null) continue;
+    if (typeof v !== 'string') {
+      warn();
+      continue;
+    }
+    const chars = Array.from(v.trim());
+    if (chars.length > ABOUT_LIMITS[f]) warn();
+    out[f] = chars.slice(0, ABOUT_LIMITS[f]).join('');
+  }
+  const tidy = tidyAbout(out);
+  return aboutIsEmpty(tidy) ? null : tidy;
 }
 
 /**
@@ -330,6 +377,7 @@ export function parseBackup(text: string, archive: ArchiveIndex, fallbackTitle: 
       backupId: !legacy && typeof raw.backup_id === 'string' ? raw.backup_id.slice(0, 64) : null,
       exportedAt: typeof raw.exported_at === 'string' ? raw.exported_at.slice(0, 40) : null,
       profile: legacy ? null : parseProfile(raw.profile),
+      about: parseAbout(raw.about, issues),
       lists,
       warnings: issues.filter((i) => i.level === 'warning').length,
     },

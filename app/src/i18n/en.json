@@ -885,7 +885,7 @@
     "looksHint": "Your own event looks are set on a particular list — in the list menu, “List style”.",
     "data": {
       "title": "My data",
-      "body": "A ZIP with all your lists, sections, order, items and your photos. It has no links, link addresses or guest marks. You can restore the lists from it — into this account or a new one.",
+      "body": "A ZIP with all your lists, sections, order, items, your photos and “About me”. It has no links, link addresses or guest marks. You can restore the lists from it — into this account or a new one.",
       "cta": "Download my data",
       "starting": "Preparing…",
       "progress": "Exporting… {n} of {m}",
@@ -1422,7 +1422,7 @@
     "restore": {
       "cta": "Restore from backup",
       "title": "Restore from backup",
-      "intro": "Lists from the backup are added next to the ones you have — nothing in the account is overwritten. Links and guest marks are not restored: the backup has none.",
+      "intro": "Lists from the backup are added next to the ones you have — nothing in the account is overwritten: “About me” is taken from the backup only if yours is empty right now. Links and guest marks are not restored: the backup has none.",
       "file": "Backup file",
       "choose": "Choose file",
       "noFile": "No file chosen",
@@ -1448,6 +1448,9 @@
       "done": "Lists restored: {n}.",
       "skipped": "Skipped as already there: {n}.",
       "badPhotos": "Photos that could not be read: {n} — those items were restored without a photo.",
+      "about": "The backup has “About me”. It goes into the account only if your “About me” is empty right now.",
+      "aboutFilled": "“About me” was taken from the backup.",
+      "aboutKept": "“About me” is already filled in — left as it is.",
       "stopped": "Stopped. Restore again to add the rest: what is already restored will be skipped."
     },
     "errors": {

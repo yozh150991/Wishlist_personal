@@ -885,7 +885,7 @@
     "looksHint": "Własne wyglądy wydarzeń ustawia się na konkretnej liście — w menu listy, „Wygląd listy”.",
     "data": {
       "title": "Moje dane",
-      "body": "ZIP ze wszystkimi listami, sekcjami, kolejnością, pozycjami i twoimi zdjęciami. Nie ma w nim linków, ich adresów ani oznaczeń gości. Można z niego przywrócić listy — na tym lub nowym koncie.",
+      "body": "ZIP ze wszystkimi listami, sekcjami, kolejnością, pozycjami, twoimi zdjęciami i „O mnie”. Nie ma w nim linków, ich adresów ani oznaczeń gości. Można z niego przywrócić listy — na tym lub nowym koncie.",
       "cta": "Pobierz moje dane",
       "starting": "Przygotowuję…",
       "progress": "Eksportuję… {n} z {m}",
@@ -1422,7 +1422,7 @@
     "restore": {
       "cta": "Przywróć z kopii",
       "title": "Przywróć z kopii",
-      "intro": "Listy z kopii są dodawane do istniejących — nic na koncie nie zostaje nadpisane. Linki i oznaczenia gości nie są przywracane: nie ma ich w kopii.",
+      "intro": "Listy z kopii są dodawane do istniejących — nic na koncie nie zostaje nadpisane: „O mnie” jest brane z kopii tylko wtedy, gdy twoje jest teraz puste. Linki i oznaczenia gości nie są przywracane: nie ma ich w kopii.",
       "file": "Plik kopii",
       "choose": "Wybierz plik",
       "noFile": "Nie wybrano pliku",
@@ -1448,6 +1448,9 @@
       "done": "Przywrócono list: {n}.",
       "skipped": "Pominięto, bo już są: {n}.",
       "badPhotos": "Zdjęcia, których nie udało się odczytać: {n} — te pozycje przywrócono bez zdjęć.",
+      "about": "Kopia zawiera „O mnie”. Trafi na konto tylko wtedy, gdy twoje „O mnie” jest teraz puste.",
+      "aboutFilled": "„O mnie” wzięto z kopii.",
+      "aboutKept": "„O mnie” jest już wypełnione — zostawiono bez zmian.",
       "stopped": "Zatrzymano. Powtórz przywracanie, aby dodać resztę: przywrócone zostanie pominięte."
     },
     "errors": {

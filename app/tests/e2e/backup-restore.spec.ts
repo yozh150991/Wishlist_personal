@@ -87,6 +87,10 @@ test('копія → відновлення: новий список із роз
   expect(manifest).toMatchObject({ format: 'wishlist-backup', version: 1 });
   const text = strFromU8(zip['wishlist-backup.json']!);
   expect(text).not.toMatch(/"token"|"owner_id"|"claims"|"shares"/);
+  // «Про мене» — у кожній копії (ADR-085). Яке воно в спільного тестового
+  // акаунта, не знаємо: відновлення нижче несе те саме, тож нічого не міняє.
+  expect(Object.keys(manifest.about ?? {}).sort()).toEqual(['avoid', 'likes', 'sizes']);
+  const aboutFilled = Object.values(manifest.about as Record<string, string | null>).some((v) => v);
 
   // Лишаємо свій список під новою назвою.
   const mine = manifest.lists.find((l: { list: { title: string } }) => l.list.title === source);
@@ -108,6 +112,10 @@ test('копія → відновлення: новий список із роз
   await expect(sheet.getByTestId('restore-summary')).toContainText(/1.*4.*(1|0)/);
   await sheet.getByRole('button', { name: /(відновити списки|przywróć listy|restore lists): 1/i }).click();
   await expect(sheet.getByText(/(відновлено списків|przywrócono list|lists restored): 1/i)).toBeVisible({ timeout: 60_000 });
+  // Заповнене в акаунті лишається як є; порожнє в копії — без рядка про «Про мене».
+  const kept = sheet.getByText(/вже заповнене|jest już wypełnione|already filled in/i);
+  if (aboutFilled) await expect(kept).toBeVisible();
+  else await expect(kept).toHaveCount(0);
 
   // Той самий файл ще раз — список уже є, нічого не задвоюється.
   await sheet.getByTestId('restore-file').setInputFiles({ name: 'backup.zip', mimeType: 'application/zip', buffer: Buffer.from(trimmed) });

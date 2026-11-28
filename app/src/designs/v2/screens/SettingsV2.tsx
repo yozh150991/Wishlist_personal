@@ -423,11 +423,12 @@ function QrV2() {
  * «Мої дані» (потік I3, ROADMAP 8.12): резервна копія — ZIP з JSON акаунта й
  * своїми фото (`lib/backupZip.ts`, лінивим чанком разом із `fflate`).
  * Кнопка не гасне мовчки — «Експортую… 3 з 12», «Додаю фото… 4 з 9», і
- * скасувати можна з першої секунди. Посилань, їхніх адрес і позначок гостей
- * у копії немає. Поруч — «Відновити з копії» (`RestoreSheetV2`).
+ * скасувати можна з першої секунди. «Про мене» в копії є (ADR-085);
+ * посилань, їхніх адрес і позначок гостей — немає. Поруч — «Відновити з копії» (`RestoreSheetV2`).
  */
 function MyDataV2() {
   const { t, locale } = useI18n();
+  const { session } = useAuth();
   const { theme, scheme, highContrast } = useTheme();
   const [progress, setProgress] = useState<{ stage: 'lists' | 'photos'; done: number; total: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -437,7 +438,7 @@ function MyDataV2() {
   const runId = useRef(0);
 
   async function run() {
-    if (progress) return;
+    if (progress || !session) return;
     const mine = ++runId.current;
     const cancelled = () => runId.current !== mine;
     setError(null);
@@ -446,6 +447,7 @@ function MyDataV2() {
     try {
       const { exportBackup } = await import('../../../lib/backupZip');
       const out = await exportBackup(
+        session.user.id,
         { locale, theme, scheme, high_contrast: highContrast },
         (p) => {
           if (!cancelled()) setProgress(p);

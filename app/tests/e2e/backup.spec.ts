@@ -267,7 +267,7 @@ test.describe('ZIP і розбір', () => {
   test('старий файл «Моїх даних» відновлюється без фото: адреси як були, посилання ігноруються', () => {
     const text = toAccountJson(
       [{ list, items, sections }],
-      [{ title: 'Для бабусі', list_title: list.title, created_at: '', expires_at: null, revoked_at: null, view_count: 1, items_count: 2 }],
+      [{ title: 'Для бабусі', list_title: list.title, created_at: '', expires_at: null, revoked_at: null, view_count: 1, items_count: 2, show_about: false }],
     );
     const r = parseBackup(text, new Map(), 'Список');
     expect(r.ok).toBe(true);
@@ -280,6 +280,83 @@ test.describe('ZIP і розбір', () => {
     expect(l.items.find((i) => i.title === 'Чайник')?.image_url).toBe(PHOTO_A);
     // Старий файл не знав архіву й оформлення — список відновлюється звичайним.
     expect(l.extras).toEqual({ is_archived: false, repeats_yearly: false, appearance: null });
+  });
+});
+
+test.describe('«Про мене» в копії (8.10, ADR-085)', () => {
+  const about = { sizes: ' M / 42 ', likes: 'Чай\nкниги', avoid: null };
+  const withAbout = (value: unknown) => {
+    const { manifest } = build();
+    return JSON.stringify({ ...manifest, about: value });
+  };
+
+  test('копія завжди пише «Про мене»: заповнене — без пробілів по краях, порожнє — null у трьох полях', () => {
+    const full = buildBackup({ lists: [], appearances: new Map(), profile, about, ownPhoto: own, id: 'b-2' });
+    expect(full.manifest.about).toEqual({ sizes: 'M / 42', likes: 'Чай\nкниги', avoid: null });
+    const empty = buildBackup({ lists: [], appearances: new Map(), profile, about: null, ownPhoto: own, id: 'b-3' });
+    expect(empty.manifest.about).toEqual({ sizes: null, likes: null, avoid: null });
+    // Без поля взагалі — так само порожнє.
+    expect(build().manifest.about).toEqual({ sizes: null, likes: null, avoid: null });
+  });
+
+  test('проходить збирання → розбір; порожнє — у плані null', () => {
+    const { manifest } = buildBackup({ lists: [], appearances: new Map(), profile, about, ownPhoto: own, id: 'b-4' });
+    const r = parseBackup(JSON.stringify(manifest), new Map(), 'Список');
+    expect(r.ok && r.plan.about).toEqual({ sizes: 'M / 42', likes: 'Чай\nкниги', avoid: null });
+    const parsed = parseZip(fullZip());
+    expect(parsed.ok && parsed.plan.about).toBeNull();
+  });
+
+  test('копія до 8.10 без ключа about читається: about — null, без попереджень', () => {
+    const { manifest } = build();
+    const old: Record<string, unknown> = { ...manifest };
+    delete old.about;
+    const base = parseBackup(JSON.stringify(manifest), new Map([['photos/0001.jpg', 8], ['photos/0002.webp', 20]]), 'Список');
+    const r = parseBackup(JSON.stringify(old), new Map([['photos/0001.jpg', 8], ['photos/0002.webp', 20]]), 'Список');
+    expect(r.ok).toBe(true);
+    if (!r.ok || !base.ok) return;
+    expect(r.plan.about).toBeNull();
+    expect(r.plan.warnings).toBe(base.plan.warnings);
+  });
+
+  test('зіпсоване «Про мене» не зупиняє відновлення: не рядок — порожньо, задовге — обрізано до межі бази', () => {
+    const archive = new Map([['photos/0001.jpg', 8], ['photos/0002.webp', 20]]);
+    const base = parseBackup(withAbout(null), archive, 'Список');
+    if (!base.ok) throw new Error('parse');
+
+    for (const junk of ['текст', 42, ['M'], true]) {
+      const r = parseBackup(withAbout(junk), archive, 'Список');
+      expect(r.ok).toBe(true);
+      if (!r.ok) return;
+      expect(r.plan.about).toBeNull();
+      expect(r.plan.warnings).toBe(base.plan.warnings + 1);
+      expect(r.plan.lists).toHaveLength(1);
+    }
+
+    const r = parseBackup(
+      withAbout({ sizes: '🎁'.repeat(130), likes: 7, avoid: '  ', extra: 'x' }),
+      archive,
+      'Список',
+    );
+    if (!r.ok) throw new Error('parse');
+    expect(Array.from(r.plan.about?.sizes ?? '')).toHaveLength(120);
+    expect(r.plan.about?.likes).toBeNull();
+    expect(r.plan.about?.avoid).toBeNull();
+    expect(r.plan.warnings).toBe(base.plan.warnings + 2);
+
+    const blank = parseBackup(withAbout({ sizes: ' ', likes: '', avoid: null }), archive, 'Список');
+    expect(blank.ok && blank.plan.about).toBeNull();
+  });
+
+  test('старий файл «Моїх даних» з about (8.10) дає «Про мене» в план', () => {
+    const text = toAccountJson([{ list, items, sections }], [], '2026-11-24T00:00:00Z', about);
+    const r = parseBackup(text, new Map(), 'Список');
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.plan.kind).toBe('legacy');
+    expect(r.plan.about).toEqual({ sizes: 'M / 42', likes: 'Чай\nкниги', avoid: null });
+    const none = parseBackup(toAccountJson([{ list, items, sections }], []), new Map(), 'Список');
+    expect(none.ok && none.plan.about).toBeNull();
   });
 });
 
