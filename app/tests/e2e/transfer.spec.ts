@@ -72,6 +72,7 @@ test.describe('вивантаження', () => {
       variants: [],
       currency: null,
       section: null,
+      needs_title: false,
       price_target: null,
     });
   });
@@ -137,6 +138,7 @@ test.describe('повний оберт', () => {
       variants: i.variants,
       currency: null,
       section: null,
+      needs_title: false,
       price_target: null,
     })));
   });
