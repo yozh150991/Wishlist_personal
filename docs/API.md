@@ -193,12 +193,54 @@ await supabase.rpc('release_item_claims', { p_item_id: itemId });   // 204, бе
 ```
 Сліпе «скинути позицію» власником: знімає позначки гостей, якщо вони є, і не повертає нічого — ні скільки, ні чи були. Чужа позиція — `not_found`. У інтерфейсі кнопка стоїть на кожній позиції завжди однаково: інакше сама її поява була б індикатором.
 
+### `edit_share_items` — authenticated (8.9)
+```ts
+await supabase.rpc('edit_share_items', { p_share_id: shareId, p_add: [itemId], p_remove: [] });   // 204, без тіла
+```
+«Змінити склад» у «Моїх посиланнях» і «Додати в посилання» після нової позиції (`editShareItems` у `lib/shares.ts`). Різницею, а не повним набором, — однією транзакцією: позиція, яку власник тим часом додав деінде, не зникає через старий набір. URL посилання не змінюється; гість бачить новий склад з наступним завантаженням.
+
+`SECURITY INVOKER`: позиції іншого списку й чужі RLS відсіює ще до вставки (`share_items_insert_own`, ADR-070), чернетку мовчки не пускає `share_items_skip_drafts` (ADR-046), повторне додавання — без помилки. Помилки залежать лише від посилання й складу, ніколи від броней:
+
+| Помилка | Коли |
+|---|---|
+| `not_found` (`P0002`) | посилання немає або воно чуже |
+| `share_not_live` (`22023`) | посилання відкликане чи протерміноване |
+| `no_items` (`22023`) | після зміни в посиланні не лишилось жодної позиції (як `create_share`) |
+
+Броні прибраної позиції знімає тригер `share_items_unshared` — мовчки, лише коли позиції вже не видно за жодним живим посиланням списку, і з листом гостю через чергу (DATA_MODEL.md, `share_items`). Відповідь власнику однакова, є броні чи ні (CLAUDE.md §3.2). Пряме `delete` з `share_items` (політика `share_items_delete_own`) спрацьовує так само.
+
 ### `reorder_items` / `reorder_sections` — authenticated
 ```ts
 await supabase.rpc('reorder_items', { p_list_id: listId, p_section_id: sectionId /* або null */, p_item_ids: ids });
 await supabase.rpc('reorder_sections', { p_list_id: listId, p_section_ids: ids });
 ```
 Ставлять розділ і `position` = номер у масиві для кожної переданої позиції (розділу). `SECURITY INVOKER`: чужі рядки RLS відсіює мовчки, і виклик просто нічого не змінює.
+
+### Масові дії — `import_list` / `repeat_list` / `copy_items` / `set_items_status` / `delete_items` — authenticated (ROADMAP 8.26)
+```ts
+await supabase.rpc('import_list', { p_list_id: newId, p_list, p_sections, p_items });                 // → новий список (рядок lists)
+await supabase.rpc('repeat_list', { p_source_list_id, p_list_id: newId, p_list, p_sections, p_items }); // → новий список
+await supabase.rpc('copy_items', { p_list_id: targetId, p_items });                                    // → цільовий список
+await supabase.rpc('copy_items', { p_list_id: newId, p_items, p_new_list: { title, currency } });      // → новий список
+await supabase.rpc('set_items_status', { p_list_id, p_item_ids: ids, p_status: 'gifted' });  // 204
+await supabase.rpc('delete_items', { p_list_id, p_item_ids: ids });                          // 204
+```
+Одна операція — один виклик, тіло — одна транзакція: усе або нічого. Обрив мережі посередині, як і помилка в будь-якій позиції, не лишає жодного рядка. Усі — `SECURITY INVOKER`: RLS, `check`-обмеження й тригери таблиць діють так само, як для одиночних запитів (`items_sync_owner`, `items_check_section`, `items_guest_deleted`…), функції прав не додають.
+
+- **Id нового списку задає клієнт** (`p_list_id` в `import_list` і `repeat_list`; у `copy_items` з `p_new_list` — сам `p_list_id`), один на дію: `newId()` при відкритті аркуша (і на новий файл в імпорті), той самий у кожному повторі. Так повторне натискання після загубленої відповіді не створює другого списку (міграція `20261123065430_bulk_ops_list_id.sql`):
+  - списку з цим id немає — створюється;
+  - є, і він свій — нічого не створюється й не змінюється вдруге (ні розділів, ні позицій, ні щорічної позначки джерела), відповідь — той самий список, як успіх;
+  - id зайнятий чужим списком — `list_id_taken` (`23505`), без запису й без жодних подробиць (ні власника, ні назви, ні рядка з ключем у помилці). Неминучий один біт — «цей uuid зайнятий» — стосується 122-бітного випадкового id, який викликач уже знає, і доступу не дає;
+  - не uuid — `22P02` ще до тіла функції; `null` — `bad_payload` (`22023`).
+  `lists.id` після створення, як і раніше, незмінний (ADR-038).
+- `p_list` — `{ title, description?, currency?, event_date?, repeats_yearly?, appearance_id? }`. Власник — завжди `auth.uid()`; `owner_id` з тіла ігнорується.
+- `p_sections` — `[{ key, title, position }]`: `key` — мітка клієнта, на яку посилаються позиції (назва з файлу, `id` розділу-джерела при повторі). Дві однакові мітки — `duplicate_section` (`22023`).
+- `p_items` — `[{ title, url?, price?, quantity?, priority?, note?, variants?, image_url?, status?, position?, needs_title?, currency?, price_target?, section_key? }]`. `section_key` без пари в `p_sections` — `section_not_in_list` (`23514`). `id`, `owner_id`, `section_id`, `link_*`, `price_target_set_at`, `price_target_hit_at`, `created_at` з тіла не беруться: стан цілі ставить тригер `items_price_target_state`, як для одиночної вставки (міграція `20261128220000_bulk_ops_price_target.sql`). Валюта, що збігається з валютою списку, приходить уже `null` (ADR-051, `ownCurrency`).
+- `import_list` — не більше 1000 позицій (`too_many_items`, `22023`), як `MAX_IMPORT_ITEMS` у `lib/transfer.ts`.
+- `repeat_list` — джерело мусить бути списком власника, інакше `list_not_found` (`P0002`) і нічого не створено. Щорічна позначка джерела знімається в тій самій транзакції (ADR-047).
+- `copy_items` — у свій список (`p_list_id`) або в новий (поля в `p_new_list`, `p_list_id` — його id). Чужий чи видалений наявний список — `list_not_found`. Розділів не переносить. Копії в **наявний** список ключа ідемпотентності не мають: повтор після загубленої відповіді додасть копії вдруге.
+- `set_items_status`, `delete_items` — список мусить бути своїм (`list_not_found`). Позиції, яких у ньому немає (видалені, з іншого списку), пропускаються мовчки: повтор із черги змін ідемпотентний (ADR-029). Позначки гостей (§3.2): статус їх не чіпає зовсім, видалення — лише каскадом і тригером `items_guest_deleted`, що нічого не повертає й не падає. Відповідь власнику однакова, є позначки чи ні (ADR-038, ADR-055).
+- `insert_owner_list`, `insert_list_contents` — спільні кроки трьох перших. Застосунок їх напряму не викликає, але `authenticated` має на них `EXECUTE`, бо викликач `SECURITY INVOKER` функції — він (CLAUDE.md §3.4). Прав понад вставку під RLS вони не дають.
 
 ### `list_items_page` — authenticated
 ```ts
@@ -216,6 +258,17 @@ const { data } = await supabase.rpc('list_items_page', {
 });
 ```
 Повернулося менше `p_limit` рядків → кінець списку. `p_limit` поза переліком, зокрема `null`, — `bad_limit`; `p_sort` поза переліком — `bad_sort`. Пошук — підрядок назви без регістру, буквально: `%`, `_` і `\` у ньому — звичайні символи (ADR-070).
+
+### `search_my_items` — authenticated
+```ts
+const { data } = await supabase.rpc('search_my_items', {
+  p_query: 'зимові свята',     // до 100 символів; слова через пробіл
+  p_limit: 51,                 // 1…100; екран просить 51, показує 50
+});                            // → items[] (ті самі рядки, що list_items_page)
+```
+Пошук по всіх своїх списках, разом з архівом (ROADMAP 8.11; `lib/db.ts`, `searchMyItems`). Кожне слово запиту — підрядок хоч одного поля: назви, нотатки, магазину (хост `url` без `www.` або `source_site`) чи ознаки (`variants`: підпис і значення). Поля склеєно переносом рядка, тож слово не зшиває два поля; шлях адреси — не магазин. Регістр і діакритика не важать: обидва боки проходять `lower()` і `translate()` з однією таблицею літер (польські ą/ł/ż…, західноєвропейські наголоси, ї/є/ґ/й, апострофи ’ ‘ ʼ \`) — та сама таблиця в `lib/search.ts` (`FOLD_FROM`/`FOLD_TO`), і тест `search.spec.ts` звіряє їх із міграцією. Розширення `unaccent` не потрібне. `%`, `_` і `\` — звичайні символи (`strpos`, не `LIKE`). Беруться перші 8 слів; порожній запит — порожня відповідь. Порядок: спершу ті, де все знайшлося в назві, далі живі списки перед архівом, далі свіжіше змінені, далі `id`. `p_limit` поза 1…100 чи `null` — `bad_limit`, запит понад 100 символів — `bad_query` (обидва `22023`; поле пошуку має `maxLength` 100).
+
+`SECURITY INVOKER`: чуже відсіюють `items_select_own` і `lists_select_own`, а `owner_id = auth.uid()` у тілі лише дає планувальнику `items_owner_idx`. Позначок гостей не читає. `anon` — `42501`. Перевіряє `supabase/tests/database/33_search_my_items.test.sql`.
 
 ### `list_totals` — authenticated
 ```ts
@@ -254,7 +307,7 @@ const { data: path } = await supabase.rpc('reserve_item_photo', { p_ext: 'webp' 
 await supabase.storage.from('item-photos').upload(path, blob, { contentType: 'image/webp', upsert: false });
 const url = supabase.storage.from('item-photos').getPublicUrl(path).data.publicUrl;   // → items.image_url
 ```
-Адреса для свого фото позиції (ADR-073). `SECURITY DEFINER`: видає 32 випадкові шістнадцяткові символи й розширення (`webp` чи `jpg`, інакше `22023 bad_request`) і записує рядок `item_photos` — лише в таку адресу політика `storage.objects` пускає завантаження, і лише цьому власникові. Ліміти — `P0001 photo_quota` (1000 фото на акаунт) і `P0001 photo_rate` (60 адрес за годину). Стиснення й стирання EXIF — до виклику, у браузері (`lib/photos.ts`).
+Адреса для свого фото позиції (ADR-073). `SECURITY DEFINER`: видає 32 випадкові шістнадцяткові символи й розширення (`webp` чи `jpg`, інакше `22023 bad_request`) і записує рядок `item_photos` — лише в таку адресу політика `storage.objects` пускає завантаження, і лише цьому власникові. Ліміти — `P0001 photo_quota` (1000 фото на акаунт) і `P0001 photo_rate` (60 адрес за годину). Стиснення й стирання EXIF — до виклику, у браузері (`lib/photos.ts`). «Відновити з копії» (ROADMAP 8.12) бере адреси так само, по одній на фото, — окремої RPC чи іншого ліміту для відновлення немає: `photo_rate` зупиняє його перед списком, що не вмістився, а повтор докладає решту.
 
 ### `item_photo_orphans` / `forget_item_photos` — лише `service_role`
 Прибирання своїх фото (ADR-073), викликає `wishlist-jobs` раз на добу. `item_photo_orphans(p_limit)` — адреси, видані понад добу тому, на які не посилається жоден `items.image_url` (будь-якого власника); `forget_item_photos(p_paths)` — забути рядки після того, як файли видалено зі сховища (`DELETE /storage/v1/object/item-photos`, тіло `{"prefixes": [...]}`).
@@ -276,8 +329,9 @@ await supabase.auth.signOut({ scope: 'global' });
 | `create_share`, `list_items_page`, `list_totals` | `authenticated` |
 | `get_shared_list`, `register_share_view`, `claim_item`, `release_claim`, `redeem_guest_code`, `get_guest_list`, `claim_item_v2`, `send_guest_code`, `guest_mail_set` | `anon`, `authenticated` |
 | `ack_claim_change`, `get_share_card`, `report_share`, `start_pool`, `pledge_pool`, `leave_pool`, `close_pool`, `cancel_pool`, `set_pledge_received` | `anon`, `authenticated` |
-| `wake_guest_mail`, `enqueue_guest_mail`, `live_share_of_item`, `enqueue_guest_reminders`, `lists_thanks_mail_trg` | нікому — внутрішні (тригери, гостьові RPC, `pg_cron`) |
-| `release_item_claims`, `reorder_items`, `reorder_sections`, `save_push_subscription`, `forget_push_subscription`, `get_my_gifts`, `attach_guest_key`, `delete_my_account`, `reserve_item_photo`, `forget_all_push_subscriptions` | `authenticated` |
+| `wake_guest_mail`, `enqueue_guest_mail`, `live_share_of_item`, `enqueue_guest_reminders`, `lists_thanks_mail_trg`, `guest_item_unshared_trg` | нікому — внутрішні (тригери, гостьові RPC, `pg_cron`) |
+| `edit_share_items`, `release_item_claims`, `reorder_items`, `reorder_sections`, `save_push_subscription`, `forget_push_subscription`, `get_my_gifts`, `attach_guest_key`, `delete_my_account`, `reserve_item_photo`, `forget_all_push_subscriptions`, `search_my_items` | `authenticated` |
+| `import_list`, `repeat_list`, `copy_items`, `set_items_status`, `delete_items`, `insert_owner_list`, `insert_list_contents` | `authenticated` (ROADMAP 8.26) |
 | `item_photo_orphans`, `forget_item_photos`, `recent_sign_ins` | лише `service_role` (`wishlist-jobs`) |
 | `gen_share_token` | `authenticated` — лише тому, що її викликає `create_share` з правами викликача; сама даних не читає |
 
@@ -292,12 +346,17 @@ await supabase.from('items').update({ status: 'gifted' }).eq('id', id);
 await supabase.from('shares').update({ revoked_at: new Date().toISOString() }).eq('id', shareId);
 ```
 
-Масові дії — ті самі запити з фільтром `in`. Ідентифікатори їдуть у рядку адреси, тож `lib/db.ts` ділить їх на частини по 100:
+Масові дії — не звичайними запитами, а RPC однією транзакцією (вище, «Масові дії», ROADMAP 8.26). До 8.26 тут були запити з фільтром `in` частинами по 100 і створення списку серією запитів із ручним відкотом: обрив посередині лишав половину.
+
+Живі посилання й їхній склад (8.9), `lib/shares.ts` — для позначок «Відкрито гостям» / «Видно гостям», «Додати в посилання» і «Видно N з M» у «Моїх посиланнях»:
 ```ts
-await supabase.from('items').update({ status: 'gifted' }).in('id', ids);
-await supabase.from('items').delete().in('id', ids);
+await supabase.from('shares')
+  .select('id, title, source_list_id, revoked_at, expires_at, members:share_items(item_id)')
+  .is('revoked_at', null).eq('source_list_id', listId);   // термін відсіює браузер
+await supabase.from('items').select('id, list_id').in('list_id', listIds)
+  .eq('status', 'active').eq('needs_title', false);         // що гостю можна показати — «M»
 ```
-Окремої RPC не потрібно: RLS так само відсіює чужі позиції, як і в одиночних запитах.
+Лише `shares`, `share_items` і `items` власника: позначки кажуть про посилання, а не про гостей чи броні (ADR-040).
 
 Оформлення списку (ADR-034) — теж звичайними запитами, `lib/appearances.ts`:
 ```ts
@@ -306,6 +365,12 @@ await supabase.from('appearances').insert({ owner_id, name, hue, source: 'manual
 await supabase.from('lists').update({ appearance_id }).eq('id', listId);   // null — без оформлення
 ```
 Вбудовані події видно кожному власникові, змінити чи видалити їх не можна. Посилання на чуже оформлення база відхиляє з `42501`.
+
+Резервна копія (ROADMAP 8.12, `lib/backupZip.ts`) — нових RPC немає. Збирання: `fetchLists`, `fetchAllItems`, `fetchSections`, `fetchAppearances` і `fetch` публічної адреси кожного свого фото (лише з домену нашого сховища). Відновлення: `importList` на кожен список (після злиття 8.26 — RPC `import_list`), `updateList` для архіву й щорічності, якщо вставка їх не взяла, `appearances.insert` для свого оформлення, якого ще немає, і `uploadPhoto` на кожне фото. Скільки фото ще можна завантажити — підказка за своїми ж рядками:
+```ts
+await supabase.from('item_photos').select('path', { count: 'exact', head: true });                        // квота
+await supabase.from('item_photos').select('path', { count: 'exact', head: true }).gt('created_at', hourAgo); // за годину
+```
 
 Розділи (ADR-036), `lib/sections.ts`:
 ```ts
@@ -506,7 +571,7 @@ Allegro, Amazon, OLX та інші великі майданчики відмо�
 **Хто викликає.** Лише Cloud Scheduler з ID-токеном (OIDC) облікового запису `wishlist-scheduler`; аудиторія токена — адреса сервісу. Запит без токена чи з токеном без ролі `roles/run.invoker` Cloud Run відхиляє сам — `403` ще до контейнера. Друга лінія в застосунку: без `Authorization: Bearer` — `401 missing_token`.
 
 **Як ходить у базу.** PostgREST із secret-ключем (`sb_secret_…`) лише в заголовку `apikey`, без `Authorization`: нові ключі Supabase — не JWT. Роль — `service_role`, тож RLS не діє; тому сервіс пише вузько:
-- перевірка посилань — лише поля `link_*` позиції за її `id`;
+- перевірка посилань — лише поля `link_*` позиції за її `id` і точка історії ціни в `item_prices` (8.16);
 - сповіщення — `notification_log`, `notification_settings.last_sent_at`, `push_subscriptions.last_ok_at` і видалення мертвих підписок.
 
 Пошту й мову власника сервіс читає з Supabase Auth (`GET /auth/v1/admin/users/{id}` тим самим ключем). З `shares` бере лише назву й термін — без токена. Таблиць позначок гостей (`claims`, `guest_*`) він не торкається.
@@ -536,6 +601,8 @@ Allegro, Amazon, OLX та інші великі майданчики відмо�
 
 Тим самим викликом (ADR-073) — прибирання своїх фото без посилань: у відповіді `photos_removed` — скільки файлів стерто. Збій сховища перевірку посилань не зупиняє: `photos_removed: 0`, рядки лишаються до завтра.
 
+**Історія ціни (8.16).** Для кожного висновку `ok` з додатною ціною — точка в `item_prices`: `POST /rest/v1/item_prices?on_conflict=item_id,day` з `Prefer: resolution=merge-duplicates`, тіло `{item_id, day (UTC), price, currency, source: "check", checked_at}` — одна на позицію на день. `out`, `gone`, «нічого певного» й ціна без числа точки не дають. Збій запису точки висновок перевірки не скасовує (у лог — лише назва винятку). Наприкінці виклику — `DELETE /rest/v1/item_prices?day=lt.<сьогодні − 180 днів>`; у відповіді `prices_pruned: 1` (`0` — не вдалося, спробує завтра). Ціни в списку (`items.price`) сервіс, як і раніше, не міняє; стан цілі (`price_target_hit_at`) рахує тригер бази, а не сервіс.
+
 ### `POST /jobs/notify`
 Тіла немає. Сповіщення власникам (ADR-049; ARCHITECTURE, «Сповіщення власника»). Cloud Scheduler кличе щогодини. Відповідь — лічильники:
 ```json
@@ -562,6 +629,8 @@ Allegro, Amazon, OLX та інші великі майданчики відмо�
 | `401 missing_token` | немає `Authorization: Bearer` |
 | `503 notify_not_configured` | бракує `SUPABASE_*`, `BREVO_API_KEY`, `VAPID_PRIVATE_KEY`, `MAIL_FROM` чи `APP_ORIGIN` — які саме, показує `/health` |
 | `500` | Supabase відхилив ключ чи недоступний |
+
+Подія `target` (8.16) — «Ціна досягла твоєї цілі»: позиція актуальна, сторінка `ok`, `price_target_hit_at` пізніше за `price_target_set_at`, ціна з магазину не вища за ціль у валюті позиції. Привід (`occurrence`) — момент `price_target_hit_at`: те саме падіння вдруге не надсилається; ціна вище цілі й знову вниз — нове. Канали — `target_push` / `target_email`; тиша, об'єднання й журнал — як для решти подій. Про гостей у події нічого немає.
 
 Посилання в push і листах — адреси застосунку: `/lists/…`, `/settings#notifications` (без `?design=` з ADR-065).
 
@@ -623,7 +692,7 @@ x-wake-secret: <секрет>
 
 Що робить: бере до 50 невідправлених рядків (найстаріші першими), кожен — атомарно (`PATCH … sent_at=is.null` з `Prefer: return=representation`), тож дві копії сервісу не надішлють той самий лист. Пропускає (`skipped`): пошти немає, гість відписався (для листа на бронь), посилання відкликане чи протерміноване, позиції немає. Brevo відмовив — `attempts + 1`, після п'ятої спроби рядок лишається в спокої. Наприкінці прибирає рядки, старші за 30 днів. У журнал — лише лічильники: ні адрес, ні токенів, ні секретів відписки.
 
-Види листів: `claim`, `code` (ADR-054), `changed`, `deleted`, `reminder` (ADR-055), `thanks` (ADR-059, без коду, текст подяки рядками), `pool_join`, `pool_closed`, `pool_cancel` (ADR-064, зміст збору знімком), `pool_received` (ROADMAP 8.14: «ваш внесок отримано» — сума, позиція, організатор; тема «Ваш внесок у Wishlist отримано»). Для чотирьох останніх зміст — знімком у `details` (з ADR-056 — ще дата покупки для `deleted` і вже куплене для `reminder`); ціна — лише якщо посилання її показує (змінилась лише прихована ціна — `skipped`); відписка діє на все, крім коду. Лист: тема нейтральна («Ваша бронь у Wishlist» / «Ваш код для Wishlist» / «Зміни у вашій броні в Wishlist» / «Нагадування від Wishlist» / «Подяка у Wishlist») — пошта не приватна, а сюрприз має лишитись сюрпризом; у тілі — позиція, список, поточний код, посилання `/l/{токен}` і «Не надсилати листів про цей список» (`/l/{токен}/u/{mail_token}`). Ключа гостя в листі немає (ADR-041, п. 3). До гостя — на «ви».
+Види листів: `claim`, `code` (ADR-054), `changed`, `deleted` (з 8.9 — ще й `reason: "unshared"`: позицію прибрали з посилання, лист каже «позиції більше немає в списку, який вам надіслали»), `reminder` (ADR-055), `thanks` (ADR-059, без коду, текст подяки рядками), `pool_join`, `pool_closed`, `pool_cancel` (ADR-064, зміст збору знімком; причина `cancelled`, `deleted` або з 8.9 `unshared`), `pool_received` (ROADMAP 8.14: «ваш внесок отримано» — сума, позиція, організатор; тема «Ваш внесок у Wishlist отримано»). Старий сервіс `unshared` пише як звичайне «прибрано зі списку» / «збір скасовано», тож порядок деплою сервісу й міграції 8.9 не важливий. Для чотирьох останніх зміст — знімком у `details` (з ADR-056 — ще дата покупки для `deleted` і вже куплене для `reminder`); ціна — лише якщо посилання її показує (змінилась лише прихована ціна — `skipped`); відписка діє на все, крім коду. Лист: тема нейтральна («Ваша бронь у Wishlist» / «Ваш код для Wishlist» / «Зміни у вашій броні в Wishlist» / «Нагадування від Wishlist» / «Подяка у Wishlist») — пошта не приватна, а сюрприз має лишитись сюрпризом; у тілі — позиція, список, поточний код, посилання `/l/{токен}` і «Не надсилати листів про цей список» (`/l/{токен}/u/{mail_token}`). Ключа гостя в листі немає (ADR-041, п. 3). До гостя — на «ви».
 
 ### `GET /health`
 `{ "status": "ok", "service": "wishlist-guestmail", "configured": true }` — без назв змінних: сервіс відкритий.

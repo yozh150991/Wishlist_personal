@@ -28,7 +28,8 @@ import {
 } from 'lucide-react';
 import { deleteList, fetchList, setListArchived, updateList } from '../../../lib/db';
 import type { ListInput } from '../../../lib/db';
-import { fetchListViews } from '../../../lib/shares';
+import { fetchListViews, fetchLiveShares } from '../../../lib/shares';
+import type { LiveShare } from '../../../lib/shares';
 import { useItems } from '../../../lib/useItems';
 import { useFxRates } from '../../../lib/fx';
 import { useAuth } from '../../../lib/auth';
@@ -80,10 +81,12 @@ import type { PreviewGroup } from './PreviewV2';
 import { ReorderV2 } from './ReorderV2';
 import type { OrderGroup } from './ReorderV2';
 import { ShareSheetV2 } from './ShareSheetV2';
+import { AddToSharesV2 } from './ShareEditV2';
 import { AfterEventCardV2, ArchivedNoteV2, CarrySheetV2, ReceivedSheetV2, RepeatSheetV2, ThanksSheetV2 } from './AfterEventV2';
 import type { AfterStep } from './AfterEventV2';
 import {
   ConfirmSheetV2,
+  GuestsSeeTagV2,
   ItemCardV2,
   ItemMenuV2,
   ItemSkeletonsV2,
@@ -251,6 +254,24 @@ export default function ListV2() {
   /** «Поділитися» з режиму вибору: що позначити в аркуші одразу. */
   const [sharePick, setSharePick] = useState<string[] | undefined>(undefined);
   const hue = useAppearanceHue(list?.appearance_id);
+  /**
+   * Живі посилання списку (8.9): «Видно гостям» на позиціях і «Додати в
+   * посилання?» після нової. Лише `shares` і `share_items` — про гостей і
+   * броні тут нічого (ADR-040). Не вдалося — просто без позначок.
+   */
+  const [liveShares, setLiveShares] = useState<LiveShare[]>([]);
+  const [askShare, setAskShare] = useState<{ id: string; title: string } | null>(null);
+  const loadLiveShares = useCallback(() => {
+    fetchLiveShares(id)
+      .then(setLiveShares)
+      .catch(() => setLiveShares([]));
+  }, [id]);
+  useEffect(() => {
+    setLiveShares([]);
+    setAskShare(null);
+    loadLiveShares();
+  }, [loadLiveShares]);
+  const sharedIds = useMemo(() => new Set(liveShares.flatMap((s) => s.item_ids)), [liveShares]);
 
   /* ── Після свята й архів (ADR-045) ── */
   const [snooze, setSnooze] = useState<Snooze | null>(() => readSnooze(id));
@@ -267,6 +288,10 @@ export default function ListV2() {
    * Вікно відкриється, щойно позиції завантажаться.
    */
   const [stepAsked, setStepAsked] = useState<AfterStep | null>(null);
+  /** З пошуку по всіх списках (8.11): до якої позиції докрутити, щойно позиції завантажаться. */
+  const [focusItem, setFocusItem] = useState<string | null>(null);
+  /** Позиція з пошуку — серед купленого й подарованого: розгорнути той блок. */
+  const [revealDone, setRevealDone] = useState(false);
 
   const undo = useUndo(UNDO_MS);
 
@@ -290,9 +315,11 @@ export default function ListV2() {
   // Перший запуск «Вставити посилання на річ» (Q2) веде сюди з одразу
   // відкритою формою позиції. Стан історії чистимо, щоб F5 не відкривав її знову.
   useEffect(() => {
-    const state = location.state as { add?: boolean; flash?: string; repeat?: boolean; after?: AfterStep } | null;
-    if (!state?.add && !state?.flash && !state?.repeat && !state?.after) {
+    const state = location.state as { add?: boolean; flash?: string; repeat?: boolean; after?: AfterStep; item?: unknown } | null;
+    setRevealDone(false);
+    if (!state?.add && !state?.flash && !state?.repeat && !state?.after && typeof state?.item !== 'string') {
       setFlash(null);
+      setFocusItem(null);
       return;
     }
     navigate(location.pathname, { replace: true, state: null });
@@ -300,6 +327,7 @@ export default function ListV2() {
     setFlash(state.flash ?? null);
     // `repeat: true` — старіша форма того самого `after: 'repeat'`.
     setStepAsked(state.after ?? (state.repeat ? 'repeat' : null));
+    setFocusItem(typeof state.item === 'string' ? state.item : null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id]);
 
@@ -344,6 +372,18 @@ export default function ListV2() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, userId]);
+
+  // З пошуку (8.11): щойно позиція на екрані — підсвітити й докрутити, як
+  // нову картку. Куплене й подароване спершу розгортаємо, інакше прокручувати
+  // нема до чого. Позиції немає (видалили) — просто відкритий список.
+  useEffect(() => {
+    if (!focusItem || loading) return;
+    const target = items.find((i) => i.id === focusItem);
+    setFocusItem(null);
+    if (!target) return;
+    if (target.status !== 'active') setRevealDone(true);
+    setHighlight(target.id);
+  }, [focusItem, loading, items]);
 
   // Нова картка: докрутити до неї й підсвітити на дві секунди.
   useEffect(() => {
@@ -471,6 +511,7 @@ export default function ListV2() {
     const result = await run(userId, op);
     applyLocal(op);
     if (result === 'sent') void refresh();
+    return result;
   }
 
   async function saveItem(input: ItemInput, itemId: string | null) {
@@ -480,8 +521,14 @@ export default function ListV2() {
       return;
     }
     const created = newId();
-    await send({ kind: 'create', listId: id, id: created, input });
+    const result = await send({ kind: 'create', listId: id, id: created, input });
     setHighlight(created);
+    // Список уже роздано — спитати, чи показати нову позицію й там (8.9).
+    // Само туди не потрапляє нічого; чернетку гості не бачать (ADR-046), а
+    // позиція в офлайн-черзі ще не існує на сервері — питаємо лише про дійшлу.
+    if (result === 'sent' && !input.needs_title && (input.status ?? 'active') === 'active' && liveShares.length > 0) {
+      setAskShare({ id: created, title: input.title });
+    }
     // Щойно додана позиція ще не в жодному посиланні, тож відкат — звичайне
     // видалення, без відліку.
     undo.schedule({
@@ -913,6 +960,7 @@ export default function ListV2() {
         onRetry={removeItem}
         onDelete={removeItem}
         select={selecting ? { on: picked.has(item.id), onToggle: togglePick } : undefined}
+        shared={item.status === 'active' && sharedIds.has(item.id)}
       />
     );
   }
@@ -946,7 +994,17 @@ export default function ListV2() {
             <p className="v2-listhead__meta">{t('v2select.hint')}</p>
           ) : (
             ready && (
-              <p className="v2-listhead__meta">{[counts.items(live.length), eventDay].filter(Boolean).join(' · ')}</p>
+              <p className="v2-listhead__meta">
+                {[counts.items(live.length), eventDay].filter(Boolean).join(' · ')}
+                {liveShares.length > 0 && (
+                  <>
+                    {' '}
+                    <Link to="/shares" className="v2-listhead__shared">
+                      <GuestsSeeTagV2 kind="list" />
+                    </Link>
+                  </>
+                )}
+              </p>
             )
           )}
         </div>
@@ -1215,7 +1273,7 @@ export default function ListV2() {
             ),
           )}
           {done.length > 0 && (
-            <details className="v2-done" open={activeShown === 0 || selecting || undefined}>
+            <details className="v2-done" open={activeShown === 0 || selecting || revealDone || undefined}>
               <summary className="v2-done__summary">
                 {t('v2list.group.done')} · {done.length}
               </summary>
@@ -1500,8 +1558,27 @@ export default function ListV2() {
         onClose={() => {
           setShareOpen(false);
           setSharePick(undefined);
+          loadLiveShares();
         }}
       />
+
+      <SheetV2 open={askShare !== null} onClose={() => setAskShare(null)} labelledBy="v2-addshare-title">
+        {askShare && (
+          <AddToSharesV2
+            shares={liveShares}
+            itemId={askShare.id}
+            itemTitle={askShare.title}
+            headingId="v2-addshare-title"
+            onDone={(added) => {
+              setAskShare(null);
+              if (added > 0) {
+                setBulkNote(t('v2shareEdit.added', { n: added }));
+                loadLiveShares();
+              }
+            }}
+          />
+        )}
+      </SheetV2>
 
       <SheetV2 open={bulkStatusOpen} onClose={() => setBulkStatusOpen(false)} labelledBy="v2-bulk-status-title">
         <h2 className="v2-sheet__title" id="v2-bulk-status-title">
@@ -1541,7 +1618,6 @@ export default function ListV2() {
           open={afterStep === 'carry'}
           list={list}
           items={activeLive}
-          userId={userId}
           onClose={() => setAfterStep(null)}
           onDone={(target, n) => {
             setCarried({ ...target, n });
@@ -1570,7 +1646,6 @@ export default function ListV2() {
           list={list}
           sections={sections}
           items={activeLive}
-          userId={userId}
           onClose={() => setAfterStep(null)}
           onCreated={(created) => {
             setAfterStep(null);

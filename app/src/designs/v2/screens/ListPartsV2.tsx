@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { PointerEvent, ReactNode, MouseEvent as ReactMouseEvent } from 'react';
-import { Braces, ExternalLink, FileSpreadsheet, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
+import { Braces, ExternalLink, Eye, FileSpreadsheet, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
 import { useI18n } from '../../../lib/i18n';
 import { hostOf, moneyShort } from '../../../lib/format';
 import { STATUSES } from '../../../lib/types';
@@ -8,6 +8,7 @@ import type { Currency, Item, ItemPriority, ItemStatus, List } from '../../../li
 import { SECTION_TITLE_MAX } from '../../../lib/sections';
 import type { Section } from '../../../lib/sections';
 import { EMPTY_RANGE, VIEW_SORTS, itemCurrency, linkPriceChange, parsePrice, toMinor } from '../../../lib/itemsView';
+import { targetReached } from '../../../lib/priceHistory';
 import type { ViewRange, ViewSort } from '../../../lib/itemsView';
 import { downloadText } from '../../../lib/download';
 import { fileName, toCsv, toJson } from '../../../lib/transfer';
@@ -164,6 +165,21 @@ function useSwipe(enabled: boolean) {
  * вибирає, а не відкриває. «⋯» і свайп ховаються — дії з вибраними живуть
  * у панелі внизу, а не на кожній картці.
  */
+/**
+ * Позначка «Відкрито гостям» / «Видно гостям» (8.9, аудит 15 листопада).
+ * Каже лише, що є живе посилання власника, — нічого про гостей чи броні
+ * (ADR-040): рахується з `shares` і `share_items`.
+ */
+export function GuestsSeeTagV2({ kind }: { kind: 'list' | 'item' }) {
+  const { t } = useI18n();
+  return (
+    <span className="v2-tag v2-tag--icon" data-tone="accent">
+      <Eye size={14} strokeWidth={2.75} aria-hidden="true" />
+      {kind === 'list' ? t('v2shareEdit.listTag') : t('v2shareEdit.itemTag')}
+    </span>
+  );
+}
+
 export function ItemCardV2({
   item,
   currency,
@@ -175,6 +191,7 @@ export function ItemCardV2({
   onRetry,
   onDelete,
   select,
+  shared,
 }: {
   item: Item;
   currency: Currency;
@@ -191,6 +208,8 @@ export function ItemCardV2({
   onDelete?: (item: Item) => void;
   /** Режим вибору: чи вибрана й як перемкнути. */
   select?: { on: boolean; onToggle: (item: Item) => void };
+  /** Позиція стоїть у живому посиланні власника — «Видно гостям» (8.9). Нічого про броні. */
+  shared?: boolean;
 }) {
   const { t, locale } = useI18n();
   const priority = usePriorityLabel();
@@ -207,7 +226,9 @@ export function ItemCardV2({
   // Що побачила щоденна перевірка посилання (ADR-048) — лише для актуального.
   const link = item.status === 'active' ? item.link_status : undefined;
   const priceMoved = item.status === 'active' ? linkPriceChange(item, currency)?.notable : false;
-  const linkTag = link === 'gone' || link === 'out' || priceMoved;
+  // Ціна в магазині не вища за ціль власника (8.16).
+  const atTarget = targetReached(item, currency);
+  const linkTag = link === 'gone' || link === 'out' || priceMoved || atTarget;
 
   const img = item.image_url ? <img className="v2-item__img" src={item.image_url} alt="" loading="lazy" /> : null;
   const body = (
@@ -220,8 +241,9 @@ export function ItemCardV2({
           {host && ` · ${host}`}
         </span>
         {variants && <span className="v2-item__meta">{variants}</span>}
-        {(tagPriority || item.status !== 'active' || draft || linkTag) && (
+        {(tagPriority || item.status !== 'active' || draft || linkTag || shared) && (
           <span className="v2-item__tags">
+            {shared && <GuestsSeeTagV2 kind="item" />}
             {link === 'gone' && (
               <span className="v2-tag" data-tone="danger">
                 {t('v2list.item.linkGone')}
@@ -232,10 +254,16 @@ export function ItemCardV2({
                 {t('v2list.item.linkOut')}
               </span>
             )}
-            {priceMoved && (
-              <span className="v2-tag" data-tone="warm">
-                {t('v2list.item.priceChanged')}
+            {atTarget ? (
+              <span className="v2-tag" data-tone="accent">
+                {t('v2list.item.targetReached')}
               </span>
+            ) : (
+              priceMoved && (
+                <span className="v2-tag" data-tone="warm">
+                  {t('v2list.item.priceChanged')}
+                </span>
+              )
             )}
             {draft && (
               <span className="v2-tag" data-tone="warm">
