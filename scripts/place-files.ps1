@@ -101,6 +101,7 @@ $map = @{
   '32_bulk_ops.test.sql' = 'supabase\tests\database'
   '33_search_my_items.test.sql' = 'supabase\tests\database'
   '36_share_edit_items.test.sql' = 'supabase\tests\database'
+  '37_pool_received.test.sql' = 'supabase\tests\database'
 
   # auth email templates (uk + pl)
   'confirmation.html' = 'supabase\templates'; 'recovery.html' = 'supabase\templates'
@@ -312,6 +313,7 @@ $map = @{
   '20261128220000_bulk_ops_price_target.sql' = 'supabase\migrations'
   'priceHistory.ts' = 'app\src\lib'; 'PriceHistoryV2.tsx' = 'app\src\designs\v2\screens'; 'price-history.spec.ts' = 'app\tests\e2e'
   '20261123070042_share_edit_items.sql' = 'supabase\migrations'
+  '20261123070305_pool_received.sql' = 'supabase\migrations'
   '14_guest_contact.test.sql' = 'supabase\tests\database'
   '15_guest_mail.test.sql' = 'supabase\tests\database'
   '16_guest_changes.test.sql' = 'supabase\tests\database'
