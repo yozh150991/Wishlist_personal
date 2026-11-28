@@ -100,6 +100,7 @@ $map = @{
   '31_signin_alerts.test.sql' = 'supabase\tests\database'
   '32_bulk_ops.test.sql' = 'supabase\tests\database'
   '33_search_my_items.test.sql' = 'supabase\tests\database'
+  '36_share_edit_items.test.sql' = 'supabase\tests\database'
 
   # auth email templates (uk + pl)
   'confirmation.html' = 'supabase\templates'; 'recovery.html' = 'supabase\templates'
@@ -179,6 +180,8 @@ $map = @{
   'ShareSheetV2.tsx' = 'app\src\designs\v2\screens'; 'PreviewV2.tsx' = 'app\src\designs\v2\screens'
   'AppearanceSheetV2.tsx' = 'app\src\designs\v2\screens'; 'ListSettingsV2.tsx' = 'app\src\designs\v2\screens'
   'ReorderV2.tsx' = 'app\src\designs\v2\screens'
+  # 8.9: change a live link's items, add a new item to links.
+  'ShareEditV2.tsx' = 'app\src\designs\v2\screens'; 'share-edit.spec.ts' = 'app\tests\e2e'
   # Design v2 step 3c: my links, settings; outbox flushing shared by both designs.
   'SharesV2.tsx' = 'app\src\designs\v2\screens'; 'SettingsV2.tsx' = 'app\src\designs\v2\screens'
   'useOutbox.ts' = 'app\src\lib'
@@ -308,6 +311,7 @@ $map = @{
   '20261122211448_price_history.sql' = 'supabase\migrations'; '34_price_history.test.sql' = 'supabase\tests\database'
   '20261128220000_bulk_ops_price_target.sql' = 'supabase\migrations'
   'priceHistory.ts' = 'app\src\lib'; 'PriceHistoryV2.tsx' = 'app\src\designs\v2\screens'; 'price-history.spec.ts' = 'app\tests\e2e'
+  '20261123070042_share_edit_items.sql' = 'supabase\migrations'
   '14_guest_contact.test.sql' = 'supabase\tests\database'
   '15_guest_mail.test.sql' = 'supabase\tests\database'
   '16_guest_changes.test.sql' = 'supabase\tests\database'
